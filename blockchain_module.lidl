@@ -51,6 +51,7 @@ module blockchain_module {
   method pow_configure(config_path: tstr, config_json: tstr) -> result
   method read_accounts(config_path: tstr) -> result
   method read_pow_config(config_path: tstr) -> result
+  method get_deployment_info(config_path: tstr, deployment: tstr) -> result
 
   event newBlock(blockJson: tstr)
   event processedBlock(eventJson: tstr)
