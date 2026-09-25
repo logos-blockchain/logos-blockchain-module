@@ -49,6 +49,8 @@ module blockchain_module {
   method pow_claim(claim_address_hex: tstr) -> result
   method pow_claimable_rewards() -> result
   method pow_status() -> result
+  method pow_set_mining_settings(settings_json: tstr) -> result
+  method pow_set_auto_claim_settings(settings_json: tstr) -> result
   method pow_configure(config_path: tstr, config_json: tstr) -> result
   method read_accounts(config_path: tstr) -> result
   method read_pow_config(config_path: tstr) -> result
