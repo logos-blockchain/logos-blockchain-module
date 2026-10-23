@@ -1820,6 +1820,81 @@ StdLogosResult LogosBlockchainModule::blend_rewards() const {
     return result::ok(blend_rewards_to_json(value).dump());
 }
 
+namespace {
+    // Indexed by the FFI enums' values, which follow the node's declaration order.
+    constexpr const char* DECLARATION_STATES[] = {
+        "not_declared", "pending", "activating", "active", "inactive", "withdrawn",
+    };
+    constexpr const char* PROOF_STATES[] = {"pending", "accepted", "failed", "not_required"};
+    constexpr const char* PROOF_REASONS[] = {
+        "no_proof",    "declaration_not_found", "transaction_build_failed", "mempool_rejected",
+        "first_epoch", "network_below_minimum", "not_in_activity_epoch",
+    };
+
+    template <size_t N> json enum_name(const char* const (&names)[N], const size_t index) {
+        return index < N ? json(names[index]) : json(nullptr);
+    }
+
+    json optional_u32(const FfiOption_u32& option) {
+        return option.is_some ? json(option.value) : json(nullptr);
+    }
+} // namespace
+
+StdLogosResult LogosBlockchainModule::blend_status() const {
+    if (!node) {
+        return result::err("The node is not running.");
+    }
+
+    auto [value, error] = ::blend_status(node);
+    if (!is_ok(&error)) {
+        return result::err(operation_status::take_message(error));
+    }
+
+    json obj;
+    obj["is_core"] = value.is_core;
+    obj["declaration_state"] = enum_name(DECLARATION_STATES, static_cast<size_t>(value.declaration_state));
+    obj["current_epoch"] = value.current_epoch;
+
+    obj["declaration"] = nullptr;
+    if (value.declaration.is_some) {
+        const DeclarationStatus& declaration = value.declaration.value;
+        obj["declaration"] = {
+            {"id", bytes_to_hex(declaration.id._0, sizeof(declaration.id._0))},
+            {"provider_id", bytes_to_hex(declaration.provider_id, ADDRESS_BYTES)},
+            {"zk_id", bytes_to_hex(declaration.zk_id, ADDRESS_BYTES)},
+            {"locked_note_id", bytes_to_hex(declaration.locked_note_id, ADDRESS_BYTES)},
+            {"created_epoch", declaration.created_epoch},
+            {"first_epoch_in_snapshot", declaration.first_epoch_in_snapshot},
+            {"withdraw_at", optional_u32(declaration.withdraw_at)},
+        };
+    }
+
+    obj["activity"] = nullptr;
+    if (value.activity.is_some) {
+        const ActivityStatus& activity = value.activity.value;
+        obj["activity"] = {
+            {"activity_epoch", optional_u32(activity.activity_epoch)},
+            {"proof_state", enum_name(PROOF_STATES, static_cast<size_t>(activity.proof_state))},
+            {"proof_reason",
+             activity.proof_reason.is_some
+                 ? enum_name(PROOF_REASONS, static_cast<size_t>(activity.proof_reason.value))
+                 : json(nullptr)},
+            {"last_active_epoch", activity.last_active_epoch},
+        };
+    }
+
+    obj["tokens_collected_in_current_epoch"] = value.tokens_collected_in_current_epoch.is_some
+        ? json(static_cast<uint64_t>(value.tokens_collected_in_current_epoch.value))
+        : json(nullptr);
+    obj["session_peers"] = value.session_peers.is_some
+        ? json{
+              {"total", static_cast<uint64_t>(value.session_peers.value.total)},
+              {"healthy", static_cast<uint64_t>(value.session_peers.value.healthy)},
+          }
+        : json(nullptr);
+    return result::ok(obj.dump());
+}
+
 // Chain
 
 StdLogosResult LogosBlockchainModule::get_chain_id() const {

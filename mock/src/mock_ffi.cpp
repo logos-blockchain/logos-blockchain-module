@@ -399,6 +399,49 @@ FfiBlendRewardsResult blend_rewards(const LogosBlockchainNode* node) {
     return r;
 }
 
+// The header's DeclarationState and ProofState both declare `Pending`, so enum values are set by number.
+FfiBlendStatusResult blend_status(const LogosBlockchainNode* node) {
+    NODE_OR_RETURN(FfiBlendStatusResult)
+    Error err;
+    const lbmock::BlendStatusView v = n->blendStatus(err);
+    FfiBlendStatusResult r{};
+    if (err) {
+        r.error = status(err);
+        return r;
+    }
+    r.value.is_core = v.isCore;
+    r.value.declaration_state = static_cast<DeclarationState>(v.declarationState);
+    r.value.current_epoch = v.currentEpoch;
+    if (v.declaration) {
+        DeclarationStatus& d = r.value.declaration.value;
+        r.value.declaration.is_some = true;
+        std::memcpy(d.id._0, v.declaration->id.data(), 32);
+        std::memcpy(d.provider_id, v.declaration->providerId.data(), 32);
+        std::memcpy(d.zk_id, v.declaration->zkId.data(), 32);
+        std::memcpy(d.locked_note_id, v.declaration->noteId.data(), 32);
+        d.created_epoch = v.declaration->created;
+        d.first_epoch_in_snapshot = v.declaration->firstEpochInSnapshot;
+        if (v.declaration->withdrawAt)
+            d.withdraw_at = {true, *v.declaration->withdrawAt};
+    }
+    if (v.activity) {
+        ActivityStatus& a = r.value.activity.value;
+        r.value.activity.is_some = true;
+        if (v.activity->activityEpoch)
+            a.activity_epoch = {true, *v.activity->activityEpoch};
+        a.proof_state = static_cast<ProofState>(v.activity->proofState);
+        if (v.activity->proofReason)
+            a.proof_reason = {true, static_cast<ProofReason>(*v.activity->proofReason)};
+        a.last_active_epoch = v.activity->lastActiveEpoch;
+    }
+    if (v.isCore) {
+        r.value.tokens_collected_in_current_epoch = {true, v.tokensCollected};
+        r.value.session_peers = {true, {v.sessionPeers, v.healthySessionPeers}};
+    }
+    r.error = ok();
+    return r;
+}
+
 FfiStatusResult_DeclarationId blend_join_as_core_node(const LogosBlockchainNode* node, const char* locator,
                                                        const uint8_t* service_note_id) {
     NODE_OR_RETURN(FfiStatusResult_DeclarationId)
