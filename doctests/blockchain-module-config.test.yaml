@@ -1,6 +1,10 @@
 name: "Generating and Inspecting a Logos Blockchain Node Config"
 output: blockchain-module-config.md
 release: ""
+# The runtime CLI is pinned to a commit, so that every run, in CI or not,
+# builds the same reviewed code.
+release_overrides:
+  logos-logoscore-cli: 75ecb73f329e437c3e987b2a6f7afa40ebd6c852
 
 intro: |
   `blockchain_module` wraps the [`logos-blockchain`](https://github.com/logos-blockchain/logos-blockchain)
@@ -42,9 +46,9 @@ sections:
       the whole module-runtime stack we need to load and call the module.
     steps:
       - title: "Build the CLI"
-        run: "nix build 'github:logos-co/logos-logoscore-cli#ctl' --out-link ./logos"
+        run: "nix build 'github:logos-co/logos-logoscore-cli{release}#ctl' --out-link ./logos"
         code_block: |
-          nix build 'github:logos-co/logos-logoscore-cli#ctl' --out-link ./logos
+          nix build 'github:logos-co/logos-logoscore-cli{release}#ctl' --out-link ./logos
         check_file: "logos/bin/logosctl"
         post_text: |
           The build produces `logos/bin/logosctl` plus bundled runtime libraries
