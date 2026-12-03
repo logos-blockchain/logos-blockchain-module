@@ -1,6 +1,10 @@
 name: "Starting and Stopping a Logos Blockchain Node"
 output: blockchain-module-runtime.md
 release: ""
+# The runtime CLI is pinned to a commit, so that every run, in CI or not,
+# builds the same reviewed code.
+release_overrides:
+  logos-logoscore-cli: 75ecb73f329e437c3e987b2a6f7afa40ebd6c852
 
 intro: |
   This doc-test takes the config produced in
@@ -45,9 +49,9 @@ sections:
       `logos_blockchain` native library, so it is the slow step.
     steps:
       - title: "Build the Logos daemon CLI"
-        run: "nix build 'github:logos-co/logos-logoscore-cli#ctl' --out-link ./logos"
+        run: "nix build 'github:logos-co/logos-logoscore-cli{release}#ctl' --out-link ./logos"
         code_block: |
-          nix build 'github:logos-co/logos-logoscore-cli#ctl' --out-link ./logos
+          nix build 'github:logos-co/logos-logoscore-cli{release}#ctl' --out-link ./logos
         check_file: "logos/bin/logosctl"
 
       - title: "Build the module's .lgx package"

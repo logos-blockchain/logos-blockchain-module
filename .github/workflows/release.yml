@@ -6,6 +6,9 @@ on:
       - 'v*'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     strategy:
@@ -20,50 +23,68 @@ jobs:
 
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: cachix/install-nix-action@v27
+      # No `logos-co` Cachix cache here: CI writes to it, so a release builds
+      # from its own source and the NixOS cache only.
+      - uses: cachix/install-nix-action@ba0dd844c9180cbf77aa72a116d6fbc515d0e87b # v27
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
-
-      - uses: cachix/cachix-action@v15
-        with:
-          name: logos-co
-          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
 
       - name: Build portable module
         run: nix build '.#lgx-portable' --out-link result-lgx-portable
 
       - name: Extract LGX bundle
-        run: cp result-lgx-portable/*.lgx ./logos-module-${{ matrix.arch }}.lgx
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: cp result-lgx-portable/*.lgx "./logos-module-$ARCH.lgx"
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: logos-module-${{ matrix.arch }}
           path: '*.lgx'
           if-no-files-found: error
 
+  # Puts the packages that `build` made into a draft release, with their
+  # `SHA256SUMS` and build provenance. Only a tag makes a release: a manual run
+  # just builds.
   release:
     needs: build
+    if: ${{ github.ref_type == 'tag' }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write 
+      # Creates the draft release and uploads its assets.
+      contents: write
+      # Attests the build provenance of the packages.
+      attestations: write
+      id-token: write
 
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: release-binaries
           pattern: logos-module-*
           merge-multiple: true
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: release-binaries/*.lgx
-          generate_release_notes: false
-          draft: true
-          tag_name: ${{ github.ref_name }}
+      - name: Write SHA256SUMS
+        working-directory: release-binaries
+        run: |
+          sha256sum -- *.lgx > SHA256SUMS
+          cat SHA256SUMS
 
+      - name: Attest the build provenance of the packages
+        uses: actions/attest-build-provenance@c074443f1aee8d4aeeae555aebba3282517141b2 # v2.2.3
+        with:
+          subject-path: release-binaries/*.lgx
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --notes "" \
+            release-binaries/*.lgx release-binaries/SHA256SUMS
