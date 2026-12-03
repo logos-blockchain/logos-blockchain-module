@@ -1,4 +1,5 @@
 #include "mock_chain.h"
+#include "../../src/user_config_reader.h"
 
 #include <algorithm>
 #include <chrono>
@@ -330,18 +331,27 @@ bool loadConfig(const char* path, NodeConfig& c, std::string& error) {
         error = std::string("Failed to load user config ") + (path ? path : "<null>");
         return false;
     }
-    for (const auto& k : y.keys("/wallet/known_keys")) {
+    // Since the node's 0.3.3 a config holds only what differs from the
+    // defaults and its keys live in the keystore beside it. The module's reader
+    // fills in what the node takes from there, under the file's own values.
+    UserConfigReader keyed;
+    std::string keyedError;
+    if (!keyed.load(path, keyedError)) {
+        error = keyedError;
+        return false;
+    }
+    for (const auto& entry : keyed.entriesAt("/wallet/known_keys")) {
         Bytes32 b{};
-        if (parseHex32(k, b))
+        if (parseHex32(entry.first, b))
             c.knownKeys.push_back(b);
     }
-    parseHex32(y.str("/cryptarchia/leader/wallet/funding_pk"), c.leaderFundingPk);
+    parseHex32(keyed.scalarAt("/cryptarchia/leader/wallet/funding_pk"), c.leaderFundingPk);
     c.leaderMaxTxFee = y.u64("/cryptarchia/leader/wallet/max_tx_fee").value_or(UINT64_MAX);
-    parseHex32(y.str("/sdp/wallet/funding_pk"), c.sdpFundingPk);
+    parseHex32(keyed.scalarAt("/sdp/wallet/funding_pk"), c.sdpFundingPk);
     c.sdpMaxTxFee = y.u64("/sdp/wallet/max_tx_fee").value_or(UINT64_MAX);
     if (Bytes32 d{}; parseHex32(y.str("/sdp/declaration_id"), d))
         c.sdpDeclarationId = d;
-    parseHex32(y.str("/blend/non_ephemeral_signing_key_id"), c.blendSigningKey);
+    parseHex32(keyed.scalarAt("/blend/non_ephemeral_signing_key_id"), c.blendSigningKey);
     parseHex32(y.str("/blend/core/zk/secret_key_kms_id"), c.blendZkKey);
     c.blendListeningAddress = y.str("/blend/core/backend/listening_address");
     c.initialPeers = y.items("/network/backend/initial_peers").size();

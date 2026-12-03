@@ -22,6 +22,13 @@ extern "C" {
 
 #include "mock_chain.h"
 
+// Opaque in the header since the node's 0.4.0; the mock is its implementation.
+struct LogosBlockchainNode {
+    void* overwatch;
+    void* runtime;
+    char* chain_id;
+};
+
 using lbmock::Bytes32;
 using lbmock::Error;
 using lbmock::Node;
@@ -173,19 +180,19 @@ OperationStatus shutdown_node(LogosBlockchainNode* node) {
     return ok();
 }
 
-OperationStatus subscribe_to_new_blocks(const LogosBlockchainNode* node, CCallback______c_char cb) {
+OperationStatus subscribe_to_new_blocks(const LogosBlockchainNode* node, EventCallback cb) {
     guard(__func__);
     Node* n = sim(node);
     return n ? status(n->subscribe(lbmock::Stream::NewBlocks, cb)) : nullNode();
 }
 
-OperationStatus subscribe_to_processed_blocks(const LogosBlockchainNode* node, CCallback______c_char cb) {
+OperationStatus subscribe_to_processed_blocks(const LogosBlockchainNode* node, EventCallback cb) {
     guard(__func__);
     Node* n = sim(node);
     return n ? status(n->subscribe(lbmock::Stream::ProcessedBlocks, cb)) : nullNode();
 }
 
-OperationStatus subscribe_to_lib_blocks(const LogosBlockchainNode* node, CCallback______c_char cb) {
+OperationStatus subscribe_to_lib_blocks(const LogosBlockchainNode* node, EventCallback cb) {
     guard(__func__);
     Node* n = sim(node);
     return n ? status(n->subscribe(lbmock::Stream::LibBlocks, cb)) : nullNode();
