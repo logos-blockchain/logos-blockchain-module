@@ -1,5 +1,6 @@
 #include "logos_blockchain_module.h"
 
+#include "authorization.h"
 #include "user_config_reader.h"
 
 #include <algorithm>
@@ -14,10 +15,8 @@
 #include <fstream>
 #include <functional>
 #include <libfyaml.h>
-#include <logos_caller.h>
 #include <map>
 #include <nlohmann/json.hpp>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -62,45 +61,6 @@ namespace result {
         return err(operation_status::take_message(status));
     }
 } // namespace result
-
-namespace caller {
-    const std::set<std::string> trusted_modules = {};
-
-    static bool is_trusted_module(const logos::LogosCaller& caller) {
-        return caller.isModule() && trusted_modules.count(caller.name) > 0;
-    }
-
-    static bool is_trusted() {
-        const logos::LogosCaller& caller = logos::currentCaller();
-        return caller.isHost() || is_trusted_module(caller);
-    }
-
-    static std::string describe(const logos::LogosCaller& caller) {
-        switch (caller.kind) {
-        case logos::CallerKind::Host:
-            return "host";
-        case logos::CallerKind::Module:
-            return "module '" + caller.name + "'";
-        case logos::CallerKind::Derived:
-            return "derived '" + caller.parent + "/" + caller.leaf + "'";
-        case logos::CallerKind::Operator:
-            return "operator '" + caller.name + "'";
-        default:
-            return "unknown";
-        }
-    }
-
-    static StdLogosResult denied() {
-        return result::err("Caller not allowed: " + describe(logos::currentCaller()));
-    }
-} // namespace caller
-
-#define REQUIRE_TRUSTED_CALLER()                                                                                       \
-    do {                                                                                                               \
-        if (!caller::is_trusted()) {                                                                                   \
-            return caller::denied();                                                                                   \
-        }                                                                                                              \
-    } while (0)
 
 namespace stream {
     // Subscribes unless already subscribed. The flag is set first so two callers can't both subscribe.

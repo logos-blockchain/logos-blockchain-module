@@ -8,6 +8,8 @@ else()
 endif()
 
 set(BLOCKCHAIN_MODULE_SOURCES
+    src/authorization.h
+    src/authorization.cpp
     src/logos_blockchain_module.h
     src/logos_blockchain_module.cpp
     src/user_config_reader.h
