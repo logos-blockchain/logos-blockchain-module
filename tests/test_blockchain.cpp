@@ -1815,19 +1815,20 @@ LOGOS_TEST(blend_status_reports_a_core_node) {
     std::string json = result.value.get<std::string>();
     std::string declaration_id;
     for (int i = 0; i < 32; ++i) declaration_id += "d0";
-    LOGOS_ASSERT_TRUE(contains(json, "\"is_core\":true"));
+    LOGOS_ASSERT_TRUE(
+        contains(json, "\"core\":{\"epoch_peers\":{\"healthy\":3,\"total\":4},\"tokens_collected_in_current_epoch\":12}"));
     LOGOS_ASSERT_TRUE(contains(json, "\"declaration_state\":\"active\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"current_epoch\":9"));
     LOGOS_ASSERT_TRUE(contains(json, "\"id\":\"" + declaration_id + "\""));
+    LOGOS_ASSERT_TRUE(contains(json, "\"locators\":[\"/ip4/1.2.3.4/udp/3000/quic-v1\"]"));
     LOGOS_ASSERT_TRUE(contains(json, "\"created_epoch\":5"));
     LOGOS_ASSERT_TRUE(contains(json, "\"first_epoch_in_snapshot\":7"));
     LOGOS_ASSERT_TRUE(contains(json, "\"withdraw_at\":null"));
     LOGOS_ASSERT_TRUE(contains(json, "\"activity_epoch\":8"));
-    LOGOS_ASSERT_TRUE(contains(json, "\"proof_state\":\"failed\""));
-    LOGOS_ASSERT_TRUE(contains(json, "\"proof_reason\":\"mempool_rejected\""));
+    LOGOS_ASSERT_TRUE(contains(json, "\"proof_state\":{\"kind\":\"failed\",\"reason\":\"mempool_rejected\"}"));
     LOGOS_ASSERT_TRUE(contains(json, "\"last_active_epoch\":7"));
-    LOGOS_ASSERT_TRUE(contains(json, "\"tokens_collected_in_current_epoch\":12"));
-    LOGOS_ASSERT_TRUE(contains(json, "\"session_peers\":{\"healthy\":3,\"total\":4}"));
+    LOGOS_ASSERT_TRUE(contains(json, "\"last_fee\":\"25\""));
+    LOGOS_ASSERT(t.cFunctionCalled("free_blend_status"));
     delete module;
 }
 
@@ -1842,12 +1843,10 @@ LOGOS_TEST(blend_status_reports_an_undeclared_edge_node) {
     StdLogosResult result = module->blend_status();
     LOGOS_ASSERT_TRUE(result.success);
     std::string json = result.value.get<std::string>();
-    LOGOS_ASSERT_TRUE(contains(json, "\"is_core\":false"));
+    LOGOS_ASSERT_TRUE(contains(json, "\"core\":null"));
     LOGOS_ASSERT_TRUE(contains(json, "\"declaration_state\":\"not_declared\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"declaration\":null"));
     LOGOS_ASSERT_TRUE(contains(json, "\"activity\":null"));
-    LOGOS_ASSERT_TRUE(contains(json, "\"tokens_collected_in_current_epoch\":null"));
-    LOGOS_ASSERT_TRUE(contains(json, "\"session_peers\":null"));
     delete module;
 }
 
@@ -1862,6 +1861,7 @@ LOGOS_TEST(blend_status_returns_error_on_ffi_failure) {
     StdLogosResult result = module->blend_status();
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "mock error"));
+    LOGOS_ASSERT_FALSE(t.cFunctionCalled("free_blend_status"));
     delete module;
 }
 

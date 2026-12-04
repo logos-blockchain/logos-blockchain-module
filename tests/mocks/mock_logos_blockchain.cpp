@@ -423,6 +423,9 @@ FfiBlendRewardsResult blend_rewards(const LogosBlockchainNode* node) {
     return result;
 }
 
+static char s_fakeLocator[] = "/ip4/1.2.3.4/udp/3000/quic-v1";
+static char* s_fakeLocators[] = {s_fakeLocator};
+
 FfiBlendStatusResult blend_status(const LogosBlockchainNode* node) {
     LOGOS_CMOCK_RECORD("blend_status");
     FfiBlendStatusResult result;
@@ -430,30 +433,36 @@ FfiBlendStatusResult blend_status(const LogosBlockchainNode* node) {
     result.error = make_status(err);
     result.value = BlendStatus{};
     if (err == 0) {
-        result.value.current_epoch = 9;
-        result.value.declaration_state = static_cast<DeclarationState>(LOGOS_CMOCK_RETURN(int, "blend_status_declaration_state"));
+        SdpBlendStatus& sdp = result.value.sdp;
+        sdp.current_epoch = 9;
+        sdp.declaration_state = static_cast<DeclarationState>(LOGOS_CMOCK_RETURN(int, "blend_status_declaration_state"));
         // A non-zero flag makes the node an active core node, declared in epoch 5 and failing its proof for epoch 8.
         if (LOGOS_CMOCK_RETURN(int, "blend_status_is_core") != 0) {
-            result.value.is_core = true;
-            DeclarationStatus& declaration = result.value.declaration.value;
-            result.value.declaration.is_some = true;
-            memset(declaration.id._0, 0xD0, sizeof(declaration.id._0));
+            DeclarationStatus& declaration_status = sdp.declaration.value;
+            sdp.declaration.is_some = true;
+            memset(declaration_status.id._0, 0xD0, sizeof(declaration_status.id._0));
+            declaration_status.first_epoch_in_snapshot = 7;
+            Declaration& declaration = declaration_status.declaration;
             memset(declaration.provider_id, 0xD1, sizeof(declaration.provider_id));
-            memset(declaration.zk_id, 0xD2, sizeof(declaration.zk_id));
             memset(declaration.locked_note_id, 0xD3, sizeof(declaration.locked_note_id));
+            declaration.locators = {s_fakeLocators, 1};
+            memset(declaration.zk_id, 0xD2, sizeof(declaration.zk_id));
             declaration.created_epoch = 5;
-            declaration.first_epoch_in_snapshot = 7;
-            ActivityStatus& activity = result.value.activity.value;
-            result.value.activity.is_some = true;
+            ActivityStatus& activity = sdp.activity.value;
+            sdp.activity.is_some = true;
             activity.activity_epoch = {true, 8};
-            activity.proof_state = ProofState_Failed;
-            activity.proof_reason = {true, MempoolRejected};
+            activity.proof_state = {ProofStateKind_Failed, {true, MempoolRejected}};
             activity.last_active_epoch = 7;
-            result.value.tokens_collected_in_current_epoch = {true, 12};
-            result.value.session_peers = {true, {4, 3}};
+            activity.last_fee = {true, 25};
+            result.value.core = {true, {{4, 3}, 12}};
         }
     }
     return result;
+}
+
+OperationStatus free_blend_status(BlendStatus status) {
+    LOGOS_CMOCK_RECORD("free_blend_status");
+    return make_status(0);
 }
 
 FfiGetChainIdResult get_chain_id(const LogosBlockchainNode* node) {

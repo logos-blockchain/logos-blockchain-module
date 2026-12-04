@@ -577,12 +577,12 @@ namespace {
         return nullptr;
     }
 
-    json proof_state_name(const ProofState state) {
-        switch (state) {
-            case ProofState_Pending: return "pending";
-            case ProofState_Accepted: return "accepted";
-            case ProofState_Failed: return "failed";
-            case ProofState_NotRequired: return "not_required";
+    json proof_state_kind_name(const ProofStateKind kind) {
+        switch (kind) {
+            case ProofStateKind_Pending: return "pending";
+            case ProofStateKind_Accepted: return "accepted";
+            case ProofStateKind_Failed: return "failed";
+            case ProofStateKind_NotRequired: return "not_required";
         }
         return nullptr;
     }
@@ -591,6 +591,7 @@ namespace {
         switch (reason) {
             case NoProof: return "no_proof";
             case DeclarationNotFound: return "declaration_not_found";
+            case FundingFailed: return "funding_failed";
             case TransactionBuildFailed: return "transaction_build_failed";
             case MempoolRejected: return "mempool_rejected";
             case FirstEpoch: return "first_epoch";
@@ -605,47 +606,65 @@ namespace {
     }
 
     json blend_status_to_json(const BlendStatus& status) {
-        json obj;
-        obj["is_core"] = status.is_core;
-        obj["declaration_state"] = declaration_state_name(status.declaration_state);
-        obj["current_epoch"] = status.current_epoch;
+        const SdpBlendStatus& sdp_status = status.sdp;
+        json sdp;
+        sdp["declaration_state"] = declaration_state_name(sdp_status.declaration_state);
+        sdp["current_epoch"] = sdp_status.current_epoch;
 
-        obj["declaration"] = nullptr;
-        if (status.declaration.is_some) {
-            const DeclarationStatus& declaration = status.declaration.value;
-            obj["declaration"] = {
-                {"id", bytes_to_hex(declaration.id._0, sizeof(declaration.id._0))},
-                {"provider_id", bytes_to_hex(declaration.provider_id, ADDRESS_BYTES)},
-                {"zk_id", bytes_to_hex(declaration.zk_id, ADDRESS_BYTES)},
-                {"locked_note_id", bytes_to_hex(declaration.locked_note_id, ADDRESS_BYTES)},
-                {"created_epoch", declaration.created_epoch},
-                {"first_epoch_in_snapshot", declaration.first_epoch_in_snapshot},
-                {"withdraw_at", optional_u32(declaration.withdraw_at)},
+        sdp["declaration"] = nullptr;
+        if (sdp_status.declaration.is_some) {
+            const DeclarationStatus& declaration_status = sdp_status.declaration.value;
+            const Declaration& declaration = declaration_status.declaration;
+            json locators = json::array();
+            for (size_t i = 0; i < declaration.locators.len; ++i) {
+                locators.push_back(declaration.locators.locators[i]);
+            }
+            sdp["declaration"] = {
+                {"id", bytes_to_hex(declaration_status.id._0, sizeof(declaration_status.id._0))},
+                {"declaration",
+                 {
+                     {"provider_id", bytes_to_hex(declaration.provider_id, ADDRESS_BYTES)},
+                     {"locked_note_id", bytes_to_hex(declaration.locked_note_id, ADDRESS_BYTES)},
+                     {"locators", std::move(locators)},
+                     {"zk_id", bytes_to_hex(declaration.zk_id, ADDRESS_BYTES)},
+                     {"created_epoch", declaration.created_epoch},
+                     {"withdraw_at", optional_u32(declaration.withdraw_at)},
+                 }},
+                {"first_epoch_in_snapshot", declaration_status.first_epoch_in_snapshot},
             };
         }
 
-        obj["activity"] = nullptr;
-        if (status.activity.is_some) {
-            const ActivityStatus& activity = status.activity.value;
-            obj["activity"] = {
+        sdp["activity"] = nullptr;
+        if (sdp_status.activity.is_some) {
+            const ActivityStatus& activity = sdp_status.activity.value;
+            const ProofState& proof_state = activity.proof_state;
+            // Value is u64; serialized as a string to avoid JSON number precision loss.
+            sdp["activity"] = {
                 {"activity_epoch", optional_u32(activity.activity_epoch)},
-                {"proof_state", proof_state_name(activity.proof_state)},
-                {"proof_reason",
-                 activity.proof_reason.is_some ? proof_reason_name(activity.proof_reason.value) : json(nullptr)},
+                {"proof_state",
+                 {
+                     {"kind", proof_state_kind_name(proof_state.kind)},
+                     {"reason", proof_state.reason.is_some ? proof_reason_name(proof_state.reason.value) : json(nullptr)},
+                 }},
                 {"last_active_epoch", activity.last_active_epoch},
+                {"last_fee", activity.last_fee.is_some ? json(std::to_string(activity.last_fee.value)) : json(nullptr)},
             };
         }
 
-        obj["tokens_collected_in_current_epoch"] = status.tokens_collected_in_current_epoch.is_some
-            ? json(static_cast<uint64_t>(status.tokens_collected_in_current_epoch.value))
-            : json(nullptr);
-        obj["session_peers"] = status.session_peers.is_some
-            ? json{
-                  {"total", static_cast<uint64_t>(status.session_peers.value.total)},
-                  {"healthy", static_cast<uint64_t>(status.session_peers.value.healthy)},
-              }
-            : json(nullptr);
-        return obj;
+        json core = nullptr;
+        if (status.core.is_some) {
+            const CoreStatus& core_status = status.core.value;
+            core = {
+                {"epoch_peers",
+                 {
+                     {"total", static_cast<uint64_t>(core_status.epoch_peers.total)},
+                     {"healthy", static_cast<uint64_t>(core_status.epoch_peers.healthy)},
+                 }},
+                {"tokens_collected_in_current_epoch",
+                 static_cast<uint64_t>(core_status.tokens_collected_in_current_epoch)},
+            };
+        }
+        return {{"sdp", std::move(sdp)}, {"core", std::move(core)}};
     }
 } // namespace
 
@@ -1913,7 +1932,12 @@ StdLogosResult LogosBlockchainModule::blend_status() const {
         return result::err(operation_status::take_message(error));
     }
 
-    return result::ok(blend_status_to_json(value).dump());
+    const json obj = blend_status_to_json(value);
+    OperationStatus free_status = free_blend_status(value);
+    if (!is_ok(&free_status)) {
+        fprintf(stderr, "Failed to free Blend status: %s\n", operation_status::take_message(free_status).c_str());
+    }
+    return result::ok(obj.dump());
 }
 
 // Chain

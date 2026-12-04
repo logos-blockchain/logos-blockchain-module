@@ -203,15 +203,16 @@ public:
     [[nodiscard]] StdLogosResult blend_rewards() const;
     // The node's Blend status: core or edge, its declaration and its activity proof for the activity epoch.
     // Fails if the node is not online. Returns JSON:
-    //   { is_core, declaration_state, current_epoch,
-    //     declaration: null | { id, provider_id, zk_id, locked_note_id, created_epoch, first_epoch_in_snapshot,
-    //                           withdraw_at },
-    //     activity: null | { activity_epoch, proof_state, proof_reason, last_active_epoch },
-    //     tokens_collected_in_current_epoch, session_peers: null | { total, healthy } }
+    //   { sdp: { declaration_state, current_epoch,
+    //            declaration: null | { id, first_epoch_in_snapshot,
+    //                                  declaration: { provider_id, locked_note_id, locators, zk_id, created_epoch,
+    //                                                 withdraw_at } },
+    //            activity: null | { activity_epoch, proof_state: { kind, reason }, last_active_epoch, last_fee } },
+    //     core: null | { epoch_peers: { total, healthy }, tokens_collected_in_current_epoch } }
     // declaration_state: "not_declared" | "pending" | "activating" | "active" | "inactive" | "withdrawn"
-    // proof_state: "pending" | "accepted" | "failed" | "not_required"
-    // proof_reason: null | "no_proof" | "declaration_not_found" | "transaction_build_failed" | "mempool_rejected"
-    //               | "first_epoch" | "network_below_minimum" | "not_in_activity_epoch"
+    // proof_state.kind: "pending" | "accepted" | "failed" | "not_required"
+    // proof_state.reason: null | "no_proof" | "declaration_not_found" | "funding_failed" | "transaction_build_failed"
+    //                     | "mempool_rejected" | "first_epoch" | "network_below_minimum" | "not_in_activity_epoch"
     [[nodiscard]] StdLogosResult blend_status() const;
 
     // Chain

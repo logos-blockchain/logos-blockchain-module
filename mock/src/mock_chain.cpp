@@ -2048,15 +2048,16 @@ BlendStatusView Node::blendStatus(Error& err) {
     const uint32_t epoch = epochOf(slot);
     const auto networkSize = [this](uint32_t e) { return m_params.genesisProviders.size() + (memberOf(e) ? 1 : 0); };
     v.currentEpoch = epoch;
-    v.isCore = memberOf(epoch) && networkSize(epoch) >= m_params.minimumNetworkSize;
-    if (v.isCore) {
+    if (memberOf(epoch) && networkSize(epoch) >= m_params.minimumNetworkSize) {
+        BlendStatusView::Core core;
         // Same peers as blendInfo's core_info.
         for (size_t i = 0; i < m_params.genesisProviders.size() && i < 4; ++i) {
-            ++v.sessionPeers;
+            ++core.totalPeers;
             if (m_params.blendReachable || unit(m_params.seed, 21, epoch, i) < 0.5)
-                ++v.healthySessionPeers;
+                ++core.healthyPeers;
         }
-        v.tokensCollected = (slot % m_params.epochSlots) / 10;
+        core.tokensCollected = (slot % m_params.epochSlots) / 10;
+        v.core = core;
     }
 
     if (!m_declaration) {
@@ -2065,8 +2066,8 @@ BlendStatusView Node::blendStatus(Error& err) {
     }
     const Declaration& d = *m_declaration;
     const uint32_t firstEpochInSnapshot = d.created + 2;
-    v.declaration = BlendStatusView::Declaration{d.id, d.providerId, d.zkId, d.noteId, d.created,
-                                                 firstEpochInSnapshot, d.withdrawAt};
+    v.declaration = BlendStatusView::Declaration{d.id,      d.providerId,         d.zkId,      d.noteId,
+                                                 d.locator, d.created, firstEpochInSnapshot, d.withdrawAt};
     if (d.withdrawalPosted)
         v.declarationState = DeclarationState::Withdrawn;
     else if (epoch < firstEpochInSnapshot)
@@ -2079,7 +2080,7 @@ BlendStatusView Node::blendStatus(Error& err) {
     BlendStatusView::Activity a;
     a.lastActiveEpoch = d.active;
     if (epoch == 0) {
-        a.proofState = ProofState::NotRequired;
+        a.proofState = ProofStateKind::NotRequired;
         a.proofReason = ProofReason::FirstEpoch;
     } else {
         const uint32_t activity = epoch - 1;
@@ -2092,17 +2093,17 @@ BlendStatusView Node::blendStatus(Error& err) {
             return false;
         };
         if (!memberOf(activity)) {
-            a.proofState = ProofState::NotRequired;
+            a.proofState = ProofStateKind::NotRequired;
             a.proofReason = ProofReason::NotInActivityEpoch;
         } else if (networkSize(activity) < m_params.minimumNetworkSize) {
-            a.proofState = ProofState::NotRequired;
+            a.proofState = ProofStateKind::NotRequired;
             a.proofReason = ProofReason::NetworkBelowMinimum;
         } else if (m_activityAccepted.count(activity)) {
-            a.proofState = ProofState::Accepted;
+            a.proofState = ProofStateKind::Accepted;
         } else if (std::any_of(m_mempool.begin(), m_mempool.end(), posted)) {
-            a.proofState = ProofState::Pending;
+            a.proofState = ProofStateKind::Pending;
         } else {
-            a.proofState = ProofState::Failed;
+            a.proofState = ProofStateKind::Failed;
             a.proofReason = ProofReason::NoProof;
         }
     }

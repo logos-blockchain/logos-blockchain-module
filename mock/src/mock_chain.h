@@ -211,12 +211,13 @@ struct BlendRewardsView {
     std::optional<Estimate> estimate;
 };
 
-// Same order as the C header's DeclarationState, ProofState and ProofReason.
+// Same order as the C header's DeclarationState, ProofStateKind and ProofReason.
 enum class DeclarationState { NotDeclared, Pending, Activating, Active, Inactive, Withdrawn };
-enum class ProofState { Pending, Accepted, Failed, NotRequired };
+enum class ProofStateKind { Pending, Accepted, Failed, NotRequired };
 enum class ProofReason {
     NoProof,
     DeclarationNotFound,
+    FundingFailed,
     TransactionBuildFailed,
     MempoolRejected,
     FirstEpoch,
@@ -225,7 +226,6 @@ enum class ProofReason {
 };
 
 struct BlendStatusView {
-    bool isCore = false;
     DeclarationState declarationState = DeclarationState::NotDeclared;
     uint32_t currentEpoch = 0;
     struct Declaration {
@@ -233,6 +233,7 @@ struct BlendStatusView {
         Bytes32 providerId{};
         Bytes32 zkId{};
         Bytes32 noteId{};
+        std::string locator;
         uint32_t created = 0;
         uint32_t firstEpochInSnapshot = 0;
         std::optional<uint32_t> withdrawAt;
@@ -240,14 +241,17 @@ struct BlendStatusView {
     std::optional<Declaration> declaration;
     struct Activity {
         std::optional<uint32_t> activityEpoch;
-        ProofState proofState = ProofState::Pending;
+        ProofStateKind proofState = ProofStateKind::Pending;
         std::optional<ProofReason> proofReason;
         uint32_t lastActiveEpoch = 0;
     };
     std::optional<Activity> activity;
-    size_t tokensCollected = 0;
-    size_t sessionPeers = 0;
-    size_t healthySessionPeers = 0;
+    struct Core {
+        size_t totalPeers = 0;
+        size_t healthyPeers = 0;
+        size_t tokensCollected = 0;
+    };
+    std::optional<Core> core;
 };
 
 struct CryptarchiaView {
