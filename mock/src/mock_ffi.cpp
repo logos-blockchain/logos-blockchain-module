@@ -6,6 +6,7 @@
 // locally; everything not defined here (config generation, keys, peer id, ...)
 // still resolves to the real liblogos_blockchain, which works without a node.
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -31,6 +32,7 @@ struct LogosBlockchainNode {
 
 using lbmock::Bytes32;
 using lbmock::Error;
+using lbmock::json;
 using lbmock::Node;
 
 namespace {
@@ -123,6 +125,14 @@ std::vector<Bytes32> keyList(const uint8_t* const* keys, size_t len) {
         if (keys[i])
             out.push_back(lbmock::fromPtr(keys[i]));
     return out;
+}
+
+bool positive(const json& v) {
+    return v.is_number_unsigned() && v.get<uint64_t>() > 0;
+}
+
+OperationStatus badSettings(const char* type) {
+    return status(ConfigurationError, std::string("Could not parse the settings: expected ") + type);
 }
 
 } // namespace
@@ -597,6 +607,70 @@ OperationStatus pow_stop_auto_claim(const LogosBlockchainNode* node) {
         return nullNode();
     n->powSetAutoClaim(false);
     return ok();
+}
+
+// Both setters take the JSON shape of the node's settings types. A missing field
+// takes the node's default.
+OperationStatus pow_set_mining_settings(const LogosBlockchainNode* node, const char* settings_json) {
+    guard(__func__);
+    Node* n = sim(node);
+    if (!n)
+        return nullNode();
+    if (!settings_json)
+        return status(NullPointer, "Received a null `settings_json` pointer.");
+
+    const json s = json::parse(settings_json, nullptr, false);
+    if (!s.is_object())
+        return badSettings("PoWMiningSettings");
+    const json threads = s.contains("max_threads") ? s["max_threads"] : json(1u);
+    const json tickets = s.contains("max_tickets_per_block") ? s["max_tickets_per_block"] : json(1u);
+    if (!(threads.is_null() || positive(threads)) || !positive(tickets))
+        return badSettings("PoWMiningSettings");
+
+    n->powSetMiningSettings(static_cast<uint32_t>(std::min<uint64_t>(tickets.get<uint64_t>(), UINT32_MAX)));
+    return ok();
+}
+
+OperationStatus pow_set_auto_claim_settings(const LogosBlockchainNode* node, const char* settings_json) {
+    guard(__func__);
+    Node* n = sim(node);
+    if (!n)
+        return nullNode();
+    if (!settings_json)
+        return status(NullPointer, "Received a null `settings_json` pointer.");
+
+    const json s = json::parse(settings_json, nullptr, false);
+    if (!s.is_object())
+        return badSettings("AutoClaimSettings");
+
+    std::vector<lbmock::NodeConfig::Target> targets;
+    const json targetsJson = s.contains("targets") ? s["targets"] : json::array();
+    if (!targetsJson.is_array())
+        return badSettings("AutoClaimSettings");
+    for (const json& t : targetsJson) {
+        lbmock::NodeConfig::Target target{};
+        if (!t.is_object() || !t.contains("public_key") || !t["public_key"].is_string() ||
+            !lbmock::parseHex32(t["public_key"].get<std::string>(), target.pk) || !t.contains("threshold") ||
+            !t["threshold"].is_number_unsigned())
+            return badSettings("AutoClaimSettings");
+        target.threshold = t["threshold"].get<uint64_t>();
+        targets.push_back(target);
+    }
+
+    uint64_t tick = 10;
+    bool tickInSlots = false;
+    if (s.contains("tick")) {
+        const json& t = s["tick"];
+        if (!t.is_object() || !t.contains("value") || !positive(t["value"]) || !t.contains("unit") ||
+            (t["unit"] != "seconds" && t["unit"] != "slots"))
+            return badSettings("AutoClaimSettings");
+        tick = t["value"].get<uint64_t>();
+        tickInSlots = t["unit"] == "slots";
+    }
+
+    Error err;
+    n->powSetAutoClaimSettings(std::move(targets), tick, tickInSlots, err);
+    return err ? status(err) : ok();
 }
 
 FfiPoWClaimResult pow_claim(const LogosBlockchainNode* node, const uint8_t* claim_address) {

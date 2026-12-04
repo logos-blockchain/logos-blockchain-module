@@ -1936,6 +1936,28 @@ void Node::powSetAutoClaim(bool on) {
     m_autoClaimArmed = on;
 }
 
+void Node::powSetMiningSettings(uint32_t maxTicketsPerBlock) {
+    std::lock_guard lock(m_mutex);
+    m_cfg.maxTicketsPerBlock = maxTicketsPerBlock;
+}
+
+void Node::powSetAutoClaimSettings(std::vector<NodeConfig::Target> targets, uint64_t tick, bool tickInSlots,
+                                   Error& err) {
+    std::lock_guard lock(m_mutex);
+    for (const auto& t : targets) {
+        if (!isKnown(t.pk)) {
+            err = {kServiceError, "Failed to set the PoW auto-claim settings: claim target " + hex(t.pk) +
+                                      " is not tracked by the wallet"};
+            return;
+        }
+    }
+    m_cfg.powTargets = std::move(targets);
+    m_cfg.powTick = tick;
+    m_cfg.powTickInSlots = tickInSlots;
+    if (m_cfg.powTargets.empty())
+        m_autoClaimArmed = false;
+}
+
 PowStatusView Node::powStatus(Error& err) {
     std::unique_lock lock(m_mutex);
     blockUntilOnline(lock, err);
