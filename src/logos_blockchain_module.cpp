@@ -595,7 +595,7 @@ LogosBlockchainModule::~LogosBlockchainModule() {
 // Lifecycle
 
 StdLogosResult LogosBlockchainModule::generate_user_config(const std::string& json_args) const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     json parsed_args;
     try {
@@ -677,7 +677,7 @@ StdLogosResult LogosBlockchainModule::generate_user_config(const std::string& js
 }
 
 StdLogosResult LogosBlockchainModule::start(const std::string& config_path, const std::string& deployment) {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (node) {
         fprintf(stderr, "Could not execute the operation: The node is already running.\n");
@@ -755,7 +755,7 @@ StdLogosResult LogosBlockchainModule::subscribe_to_lib_blocks() {
 }
 
 StdLogosResult LogosBlockchainModule::stop() {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     return stop_node();
 }
@@ -784,7 +784,7 @@ StdLogosResult LogosBlockchainModule::stop_node() {
 // State management
 
 StdLogosResult LogosBlockchainModule::does_state_exist() const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     const std::string& persistence_path = instancePersistencePath();
     if (persistence_path.empty()) {
@@ -803,7 +803,7 @@ StdLogosResult LogosBlockchainModule::does_state_exist() const {
 }
 
 StdLogosResult LogosBlockchainModule::purge_state() const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (node) {
         fprintf(stderr, "Could not purge state: the node is running.\n");
@@ -834,7 +834,7 @@ StdLogosResult LogosBlockchainModule::participate(
     const std::string& external_address,
     const uint64_t external_port
 ) {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (external_port > UINT16_MAX) {
         return result::err("Invalid external_port (65535 at most, 0 for none).");
@@ -850,7 +850,7 @@ StdLogosResult LogosBlockchainModule::participate(
 }
 
 StdLogosResult LogosBlockchainModule::show_config(const std::string& config_path) {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     const std::string config = localPathFromFileUrl(config_path);
 
@@ -874,7 +874,7 @@ StdLogosResult LogosBlockchainModule::generate_key(
     const std::string& key_type,
     const std::string& key_title
 ) {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_HOST();
 
     KeyType type{};
     if (!parse_key_type(key_type, type)) {
@@ -903,7 +903,7 @@ StdLogosResult LogosBlockchainModule::add_key(
     const std::string& key_hex,
     const std::string& key_title
 ) {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_HOST();
 
     KeyType type{};
     if (!parse_key_type(key_type, type)) {
@@ -919,7 +919,7 @@ StdLogosResult LogosBlockchainModule::add_key(
 }
 
 StdLogosResult LogosBlockchainModule::remove_key(const std::string& keystore_path, const std::string& key_title) {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_HOST();
 
     const std::string keystore = localPathFromFileUrl(keystore_path);
 
@@ -929,7 +929,7 @@ StdLogosResult LogosBlockchainModule::remove_key(const std::string& keystore_pat
 
 // Identity
 StdLogosResult LogosBlockchainModule::pow_configure(const std::string& config_path, const std::string& config_json) {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     const fs::path config = localPathFromFileUrl(config_path);
     if (config.empty()) {
@@ -1074,7 +1074,7 @@ StdLogosResult LogosBlockchainModule::pow_configure(const std::string& config_pa
 
 // The accounts a config records, named from the keystore beside it
 StdLogosResult LogosBlockchainModule::read_accounts(const std::string& config_path) const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (config_path.empty() && !node) {
         return result::err("No node is running, so there is no config to read; pass its path.");
@@ -1157,7 +1157,7 @@ StdLogosResult LogosBlockchainModule::read_accounts(const std::string& config_pa
 // config already carries one auto-claim target, so an empty list here means
 // auto-claim is off rather than unconfigured.
 StdLogosResult LogosBlockchainModule::read_pow_config(const std::string& config_path) {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     const fs::path config = localPathFromFileUrl(config_path);
     if (config.empty()) {
@@ -1198,7 +1198,7 @@ StdLogosResult LogosBlockchainModule::read_pow_config(const std::string& config_
 }
 
 StdLogosResult LogosBlockchainModule::get_peer_id(const std::string& config_path) {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     const std::string config = localPathFromFileUrl(config_path);
 
@@ -1218,7 +1218,7 @@ StdLogosResult LogosBlockchainModule::get_peer_id(const std::string& config_path
 // Wallet
 
 StdLogosResult LogosBlockchainModule::wallet_get_balance(const std::string& address_hex) const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     fprintf(stderr, "wallet_get_balance: address_hex=%s\n", address_hex.c_str());
     if (!node) {
@@ -1245,7 +1245,7 @@ StdLogosResult LogosBlockchainModule::wallet_transfer_funds(
     const std::string& amount,
     const std::string& optional_tip_hex
 ) const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -1308,7 +1308,7 @@ StdLogosResult LogosBlockchainModule::wallet_transfer_funds(
 }
 
 StdLogosResult LogosBlockchainModule::wallet_get_known_addresses() const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         fprintf(stderr, "Could not execute the operation: The node is not running.\n");
@@ -1343,7 +1343,7 @@ StdLogosResult LogosBlockchainModule::wallet_get_notes(
     const std::string& wallet_address_hex,
     const std::string& optional_tip_hex
 ) const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -1390,7 +1390,7 @@ StdLogosResult LogosBlockchainModule::wallet_get_notes(
 }
 
 StdLogosResult LogosBlockchainModule::wallet_get_leader_aged_notes(const std::string& optional_tip_hex) const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -1434,7 +1434,7 @@ StdLogosResult LogosBlockchainModule::wallet_get_leader_aged_notes(const std::st
 }
 
 StdLogosResult LogosBlockchainModule::leader_claim() const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -1457,7 +1457,7 @@ StdLogosResult LogosBlockchainModule::channel_deposit(
     const std::string& metadata_hex,
     const std::string& optional_tip_hex
 ) const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -1523,7 +1523,7 @@ StdLogosResult LogosBlockchainModule::channel_deposit_with_notes(
     const std::string& max_tx_fee,
     const std::string& optional_tip_hex
 ) const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -1638,7 +1638,7 @@ StdLogosResult LogosBlockchainModule::get_channel_state(const std::string& chann
 }
 
 StdLogosResult LogosBlockchainModule::wallet_get_claimable_vouchers() const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -1674,7 +1674,7 @@ StdLogosResult LogosBlockchainModule::wallet_get_claimable_vouchers() const {
 }
 
 StdLogosResult LogosBlockchainModule::wallet_fund_tx(const std::string& request_json) const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -1713,7 +1713,7 @@ StdLogosResult LogosBlockchainModule::blend_join_as_core_node(
     const std::string& locator,
     const std::string& optional_service_note_id_hex
 ) const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -1997,7 +1997,7 @@ StdLogosResult LogosBlockchainModule::get_time_info() const {
 // PoW
 
 StdLogosResult LogosBlockchainModule::pow_start_mining() const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -2008,7 +2008,7 @@ StdLogosResult LogosBlockchainModule::pow_start_mining() const {
 }
 
 StdLogosResult LogosBlockchainModule::pow_stop_mining() const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -2019,7 +2019,7 @@ StdLogosResult LogosBlockchainModule::pow_stop_mining() const {
 }
 
 StdLogosResult LogosBlockchainModule::pow_start_auto_claim() const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -2030,7 +2030,7 @@ StdLogosResult LogosBlockchainModule::pow_start_auto_claim() const {
 }
 
 StdLogosResult LogosBlockchainModule::pow_stop_auto_claim() const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -2041,7 +2041,7 @@ StdLogosResult LogosBlockchainModule::pow_stop_auto_claim() const {
 }
 
 StdLogosResult LogosBlockchainModule::pow_claim(const std::string& claim_address_hex) const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -2067,7 +2067,7 @@ StdLogosResult LogosBlockchainModule::pow_claim(const std::string& claim_address
 }
 
 StdLogosResult LogosBlockchainModule::pow_claimable_rewards() const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");
@@ -2095,7 +2095,7 @@ StdLogosResult LogosBlockchainModule::pow_claimable_rewards() const {
 }
 
 StdLogosResult LogosBlockchainModule::pow_status() const {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
 
     if (!node) {
         return result::err("The node is not running.");

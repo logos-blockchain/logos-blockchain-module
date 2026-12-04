@@ -15,10 +15,18 @@ namespace authorization {
     StdLogosResult denied(const logos::LogosCaller& caller);
 } // namespace authorization
 
-#define REQUIRE_TRUSTED_CALLER()                                                                                       \
+#define REQUIRE_CALLER_TRUSTED()                                                                                       \
     do {                                                                                                               \
         const logos::LogosCaller& current_caller = logos::currentCaller();                                             \
         if (!authorization::is_trusted(current_caller)) {                                                              \
+            return authorization::denied(current_caller);                                                              \
+        }                                                                                                              \
+    } while (0)
+
+#define REQUIRE_CALLER_HOST()                                                                                          \
+    do {                                                                                                               \
+        const logos::LogosCaller& current_caller = logos::currentCaller();                                             \
+        if (!current_caller.isHost()) {                                                                                \
             return authorization::denied(current_caller);                                                              \
         }                                                                                                              \
     } while (0)

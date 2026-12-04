@@ -10,7 +10,12 @@
 static const std::set<std::string> TRUSTED = {"wallet_ui"};
 
 static StdLogosResult gated_call() {
-    REQUIRE_TRUSTED_CALLER();
+    REQUIRE_CALLER_TRUSTED();
+    return {true};
+}
+
+static StdLogosResult host_only_call() {
+    REQUIRE_CALLER_HOST();
     return {true};
 }
 
@@ -67,20 +72,38 @@ LOGOS_TEST(authorization_describes_each_caller) {
     LOGOS_ASSERT_EQ(authorization::describe(logos::parseCaller("")), std::string("unknown"));
 }
 
-LOGOS_TEST(require_trusted_caller_allows_host) {
+LOGOS_TEST(require_caller_trusted_allows_host) {
     CallerScope host(HOST_CALLER);
     LOGOS_ASSERT_TRUE(gated_call().success);
 }
 
-LOGOS_TEST(require_trusted_caller_refuses_no_caller) {
+LOGOS_TEST(require_caller_trusted_refuses_no_caller) {
     StdLogosResult result = gated_call();
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_EQ(result.error, std::string("Caller not allowed: unknown"));
 }
 
-LOGOS_TEST(require_trusted_caller_names_the_refused_caller) {
+LOGOS_TEST(require_caller_trusted_names_the_refused_caller) {
     CallerScope scope(R"({"kind":"module","name":"evil_module"})");
     StdLogosResult result = gated_call();
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_EQ(result.error, std::string("Caller not allowed: module 'evil_module'"));
+}
+
+LOGOS_TEST(require_caller_host_allows_host) {
+    CallerScope host(HOST_CALLER);
+    LOGOS_ASSERT_TRUE(host_only_call().success);
+}
+
+LOGOS_TEST(require_caller_host_refuses_no_caller) {
+    StdLogosResult result = host_only_call();
+    LOGOS_ASSERT_FALSE(result.success);
+    LOGOS_ASSERT_EQ(result.error, std::string("Caller not allowed: unknown"));
+}
+
+LOGOS_TEST(require_caller_host_refuses_modules) {
+    CallerScope scope(R"({"kind":"module","name":"wallet_ui"})");
+    StdLogosResult result = host_only_call();
+    LOGOS_ASSERT_FALSE(result.success);
+    LOGOS_ASSERT_EQ(result.error, std::string("Caller not allowed: module 'wallet_ui'"));
 }
