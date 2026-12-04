@@ -2,6 +2,7 @@
 // All logos_blockchain C functions are mocked at link time via mock_logos_blockchain.cpp.
 
 #include <logos_test.h>
+#include <logos_caller.h>
 #include "logos_blockchain_module.h"
 
 #include <cstdlib>
@@ -40,6 +41,15 @@ struct TempDir {
     bool isValid() const { return !path.empty(); }
     std::string filePath(const std::string& name) const { return (path / name).string(); }
 };
+
+// Sets the caller the module sees until the scope ends.
+struct CallerScope {
+    explicit CallerScope(const char* caller_json) { logos::detail::setCallCaller(caller_json); }
+    ~CallerScope() { logos::detail::setCallCaller(nullptr); }
+};
+
+// Tests call the module directly, so act as the host unless a test says otherwise.
+static CallerScope host_caller(R"({"kind":"host"})");
 
 // Helper: create a module with a running (mocked) node.
 static LogosBlockchainModule* createStartedModule(LogosTestContext& t, TempDir& tmpDir) {
@@ -3138,4 +3148,42 @@ LOGOS_TEST(read_accounts_fails_on_a_missing_config) {
     LOGOS_ASSERT_FALSE(
         LogosBlockchainModule().read_accounts(tmpDir.filePath("nope.yaml")).success
     );
+}
+
+// ============================================================================
+// caller gate
+
+LOGOS_TEST(wallet_transfer_funds_rejects_unknown_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    CallerScope scope(R"({"kind":"unknown"})");
+    StdLogosResult result = module->wallet_transfer_funds(VALID_HEX, {VALID_HEX}, VALID_HEX, "100", "");
+    LOGOS_ASSERT_FALSE(result.success);
+    LOGOS_ASSERT_TRUE(contains(result.error, "not allowed"));
+    delete module;
+}
+
+LOGOS_TEST(wallet_transfer_funds_rejects_untrusted_module) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    CallerScope scope(R"({"kind":"module","name":"evil_module"})");
+    StdLogosResult result = module->wallet_transfer_funds(VALID_HEX, {VALID_HEX}, VALID_HEX, "100", "");
+    LOGOS_ASSERT_FALSE(result.success);
+    LOGOS_ASSERT_TRUE(contains(result.error, "not allowed"));
+    delete module;
+}
+
+LOGOS_TEST(remove_key_rejects_untrusted_module) {
+    auto t = LogosTestContext("blockchain_module");
+
+    CallerScope scope(R"({"kind":"module","name":"evil_module"})");
+    StdLogosResult result = LogosBlockchainModule::remove_key("/tmp/keystore.yaml", "key");
+    LOGOS_ASSERT_FALSE(result.success);
+    LOGOS_ASSERT_TRUE(contains(result.error, "not allowed"));
 }

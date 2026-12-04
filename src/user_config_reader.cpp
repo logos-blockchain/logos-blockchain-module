@@ -137,12 +137,12 @@ void UserConfigReader::fillFromKeystore(const fs::path& keystore_path) {
     m_keystoreValues = keystore_values(keystore_path);
     if (m_keystoreValues.empty())
         return;
-    fy_document* merged =
-        fy_document_build_from_string(nullptr, m_keystoreValues.data(), m_keystoreValues.size());
+    fy_document* merged = fy_document_build_from_string(nullptr, m_keystoreValues.data(), m_keystoreValues.size());
     if (!merged)
         return;
     fy_node* config = fy_document_root(m_doc);
-    const bool ok = !config || (fy_node_is_mapping(config) && merge_yaml_mapping(merged, fy_document_root(merged), config));
+    const bool ok =
+        !config || (fy_node_is_mapping(config) && merge_yaml_mapping(merged, fy_document_root(merged), config));
     if (!ok) {
         fy_document_destroy(merged);
         return;

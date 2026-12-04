@@ -89,10 +89,7 @@ public:
         const std::string& key_hex,
         const std::string& key_title
     );
-    [[nodiscard]] static StdLogosResult remove_key(
-        const std::string& keystore_path,
-        const std::string& key_title
-    );
+    [[nodiscard]] static StdLogosResult remove_key(const std::string& keystore_path, const std::string& key_title);
 
     // Identity
     [[nodiscard]] static StdLogosResult get_peer_id(const std::string& config_path);
@@ -244,10 +241,7 @@ public:
     //     "max_tickets_per_block": <u64>, "tick_seconds": <u64>,
     //     "auto_claim_targets": [ { "public_key": "<hex>",   // "" = leader key
     //                               "threshold": <u64> } ] }
-    [[nodiscard]] static StdLogosResult pow_configure(
-        const std::string& config_path,
-        const std::string& config_json
-    );
+    [[nodiscard]] static StdLogosResult pow_configure(const std::string& config_path, const std::string& config_json);
 
     // The accounts a config records, named from the keystore beside it. Titles
     // come back empty if the keystore cannot be read. keystore_keys is every
@@ -289,6 +283,8 @@ logos_events:
     // clang-format on
 
 private:
+    StdLogosResult stop_node();
+
     LogosBlockchainNode* node = nullptr;
     // The config the running node was started with, as start() resolved it; empty while stopped.
     std::string node_config_path;
