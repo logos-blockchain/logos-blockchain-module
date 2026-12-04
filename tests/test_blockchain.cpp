@@ -1755,7 +1755,7 @@ LOGOS_TEST(blend_rewards_returns_estimate) {
     LOGOS_ASSERT_TRUE(contains(json, "\"zk_id\":\"" + zk_id + "\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"activity_epoch\":4"));
     LOGOS_ASSERT_TRUE(contains(json, "\"pool\":\"1500\""));
-    LOGOS_ASSERT_TRUE(contains(json, "\"network\":{\"size\":5,\"proofs\":4}"));
+    LOGOS_ASSERT_TRUE(contains(json, "\"network\":{\"proofs\":4,\"size\":5}"));
     LOGOS_ASSERT_TRUE(contains(json, "\"in_activity_epoch\":true"));
     LOGOS_ASSERT_TRUE(contains(json, "\"did_submit_proof\":true"));
     LOGOS_ASSERT_TRUE(contains(json, "\"is_premium\":true"));
