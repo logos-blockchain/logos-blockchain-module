@@ -75,8 +75,23 @@ namespace caller {
         return caller.isHost() || is_trusted_module(caller);
     }
 
+    static std::string describe(const logos::LogosCaller& caller) {
+        switch (caller.kind) {
+        case logos::CallerKind::Host:
+            return "host";
+        case logos::CallerKind::Module:
+            return "module '" + caller.name + "'";
+        case logos::CallerKind::Derived:
+            return "derived '" + caller.parent + "/" + caller.leaf + "'";
+        case logos::CallerKind::Operator:
+            return "operator '" + caller.name + "'";
+        default:
+            return "unknown";
+        }
+    }
+
     static StdLogosResult denied() {
-        return result::err("The caller is not allowed to use this method.");
+        return result::err("Caller not allowed: " + describe(logos::currentCaller()));
     }
 } // namespace caller
 

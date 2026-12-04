@@ -3176,6 +3176,7 @@ LOGOS_TEST(wallet_transfer_funds_rejects_untrusted_module) {
     StdLogosResult result = module->wallet_transfer_funds(VALID_HEX, {VALID_HEX}, VALID_HEX, "100", "");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "not allowed"));
+    LOGOS_ASSERT_TRUE(contains(result.error, "module 'evil_module'"));
     delete module;
 }
 
