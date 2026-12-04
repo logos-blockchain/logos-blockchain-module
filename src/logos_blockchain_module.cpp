@@ -1,5 +1,6 @@
 #include "logos_blockchain_module.h"
 
+#include "authorization.h"
 #include "user_config_reader.h"
 
 #include <algorithm>
@@ -12,9 +13,9 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <libfyaml.h>
 #include <map>
-#include <functional>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
@@ -353,8 +354,7 @@ namespace {
         // The wallet only indexes keys it is told to track; the node aborts
         // startup rather than claim into an unlisted one.
         if (!tracks_key(config, out_hex)) {
-            error =
-                "Claim address " + out_hex + " is not in wallet.known_keys, so the node would refuse to start.";
+            error = "Claim address " + out_hex + " is not in wallet.known_keys, so the node would refuse to start.";
             return false;
         }
         return true;
@@ -445,8 +445,10 @@ namespace {
     // API promises. Empty parents are never emitted: `mining:` with nothing
     // under it is a null, and merging a null would wipe the section.
     std::string pow_fragment(
-        const std::string& max_threads, const std::string& max_tickets,
-        const std::string& tick_seconds, const std::vector<ClaimTargetEntry>* targets
+        const std::string& max_threads,
+        const std::string& max_tickets,
+        const std::string& tick_seconds,
+        const std::vector<ClaimTargetEntry>* targets
     ) {
         std::string mining;
         if (!max_threads.empty())
@@ -584,7 +586,7 @@ LogosBlockchainModule::LogosBlockchainModule() {
 LogosBlockchainModule::~LogosBlockchainModule() {
     s_instance = nullptr;
     if (node) {
-        (void)stop();
+        (void)stop_node();
     }
 }
 
@@ -593,6 +595,8 @@ LogosBlockchainModule::~LogosBlockchainModule() {
 // Lifecycle
 
 StdLogosResult LogosBlockchainModule::generate_user_config(const std::string& json_args) const {
+    REQUIRE_CALLER_TRUSTED();
+
     json parsed_args;
     try {
         parsed_args = json::parse(json_args);
@@ -673,6 +677,8 @@ StdLogosResult LogosBlockchainModule::generate_user_config(const std::string& js
 }
 
 StdLogosResult LogosBlockchainModule::start(const std::string& config_path, const std::string& deployment) {
+    REQUIRE_CALLER_TRUSTED();
+
     if (node) {
         fprintf(stderr, "Could not execute the operation: The node is already running.\n");
         return result::err("The node is already running.");
@@ -749,6 +755,12 @@ StdLogosResult LogosBlockchainModule::subscribe_to_lib_blocks() {
 }
 
 StdLogosResult LogosBlockchainModule::stop() {
+    REQUIRE_CALLER_TRUSTED();
+
+    return stop_node();
+}
+
+StdLogosResult LogosBlockchainModule::stop_node() {
     if (!node) {
         fprintf(stderr, "Could not execute the operation: The node is not running.\n");
         return result::err("The node is not running.");
@@ -772,6 +784,8 @@ StdLogosResult LogosBlockchainModule::stop() {
 // State management
 
 StdLogosResult LogosBlockchainModule::does_state_exist() const {
+    REQUIRE_CALLER_TRUSTED();
+
     const std::string& persistence_path = instancePersistencePath();
     if (persistence_path.empty()) {
         return result::err("This instance has no persistence path, so the module laid out no state directory.");
@@ -789,6 +803,8 @@ StdLogosResult LogosBlockchainModule::does_state_exist() const {
 }
 
 StdLogosResult LogosBlockchainModule::purge_state() const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (node) {
         fprintf(stderr, "Could not purge state: the node is running.\n");
         return result::err("The node is running. Stop it before purging state.");
@@ -818,6 +834,8 @@ StdLogosResult LogosBlockchainModule::participate(
     const std::string& external_address,
     const uint64_t external_port
 ) {
+    REQUIRE_CALLER_TRUSTED();
+
     if (external_port > UINT16_MAX) {
         return result::err("Invalid external_port (65535 at most, 0 for none).");
     }
@@ -832,6 +850,8 @@ StdLogosResult LogosBlockchainModule::participate(
 }
 
 StdLogosResult LogosBlockchainModule::show_config(const std::string& config_path) {
+    REQUIRE_CALLER_TRUSTED();
+
     const std::string config = localPathFromFileUrl(config_path);
 
     auto [value, error] = ::show_config(config.c_str());
@@ -854,6 +874,8 @@ StdLogosResult LogosBlockchainModule::generate_key(
     const std::string& key_type,
     const std::string& key_title
 ) {
+    REQUIRE_CALLER_HOST();
+
     KeyType type{};
     if (!parse_key_type(key_type, type)) {
         return result::err(R"(Invalid key_type (expected "ed25519" or "zk").)");
@@ -881,6 +903,8 @@ StdLogosResult LogosBlockchainModule::add_key(
     const std::string& key_hex,
     const std::string& key_title
 ) {
+    REQUIRE_CALLER_HOST();
+
     KeyType type{};
     if (!parse_key_type(key_type, type)) {
         fprintf(stderr, "Invalid key_type (expected \"ed25519\" or \"zk\").\n");
@@ -895,6 +919,8 @@ StdLogosResult LogosBlockchainModule::add_key(
 }
 
 StdLogosResult LogosBlockchainModule::remove_key(const std::string& keystore_path, const std::string& key_title) {
+    REQUIRE_CALLER_HOST();
+
     const std::string keystore = localPathFromFileUrl(keystore_path);
 
     OperationStatus status = ::remove_key(keystore.c_str(), key_title.c_str());
@@ -902,10 +928,9 @@ StdLogosResult LogosBlockchainModule::remove_key(const std::string& keystore_pat
 }
 
 // Identity
-StdLogosResult LogosBlockchainModule::pow_configure(
-    const std::string& config_path,
-    const std::string& config_json
-) {
+StdLogosResult LogosBlockchainModule::pow_configure(const std::string& config_path, const std::string& config_json) {
+    REQUIRE_CALLER_TRUSTED();
+
     const fs::path config = localPathFromFileUrl(config_path);
     if (config.empty()) {
         return result::err("Config path was not specified.");
@@ -923,9 +948,7 @@ StdLogosResult LogosBlockchainModule::pow_configure(
 
     std::string error;
     if (!reject_unknown_fields(
-            parsed,
-            {"max_threads", "max_tickets_per_block", "tick_seconds", "auto_claim_targets"},
-            "PoW config", error
+            parsed, {"max_threads", "max_tickets_per_block", "tick_seconds", "auto_claim_targets"}, "PoW config", error
         )) {
         return result::err(std::move(error));
     }
@@ -957,9 +980,7 @@ StdLogosResult LogosBlockchainModule::pow_configure(
             return result::err(std::move(error));
         }
         if (!field.nullable && states[i] == FieldState::Null) {
-            return result::err(
-                std::string(field.name) + " cannot be null; omit it to leave it unchanged."
-            );
+            return result::err(std::string(field.name) + " cannot be null; omit it to leave it unchanged.");
         }
         if (states[i] == FieldState::Set && values[i] == 0) {
             return result::err(
@@ -997,9 +1018,7 @@ StdLogosResult LogosBlockchainModule::pow_configure(
             }
             const auto key = entry.find("public_key");
             if (key == entry.end() || key->is_null()) {
-                return result::err(
-                    "Each target needs a public_key (an empty string means the leader's funding key)."
-                );
+                return result::err("Each target needs a public_key (an empty string means the leader's funding key).");
             }
             if (!key->is_string()) {
                 return result::err("public_key must be a string.");
@@ -1035,8 +1054,9 @@ StdLogosResult LogosBlockchainModule::pow_configure(
         return result::ok(nlohmann::json::object().dump());
     }
 
-    const std::string max_threads_text = !has_max_threads ? std::string()
-        : (max_threads_state == FieldState::Null ? "null" : std::to_string(max_threads));
+    const std::string max_threads_text =
+        !has_max_threads ? std::string()
+                         : (max_threads_state == FieldState::Null ? "null" : std::to_string(max_threads));
     const std::string extra_yaml = pow_fragment(
         max_threads_text,
         has_max_tickets ? std::to_string(max_tickets) : std::string(),
@@ -1052,9 +1072,10 @@ StdLogosResult LogosBlockchainModule::pow_configure(
     return result::ok();
 }
 
-
 // The accounts a config records, named from the keystore beside it
 StdLogosResult LogosBlockchainModule::read_accounts(const std::string& config_path) const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (config_path.empty() && !node) {
         return result::err("No node is running, so there is no config to read; pass its path.");
     }
@@ -1116,11 +1137,13 @@ StdLogosResult LogosBlockchainModule::read_accounts(const std::string& config_pa
             roles.push_back("blend_signing");
 
         const auto title = title_by_id.find(id);
-        accounts.push_back(nlohmann::json{
-            {"public_key", public_key},
-            {"title", title == title_by_id.end() ? std::string() : title->second},
-            {"roles", std::move(roles)},
-        });
+        accounts.push_back(
+            nlohmann::json{
+                {"public_key", public_key},
+                {"title", title == title_by_id.end() ? std::string() : title->second},
+                {"roles", std::move(roles)},
+            }
+        );
     }
 
     nlohmann::json obj;
@@ -1134,6 +1157,8 @@ StdLogosResult LogosBlockchainModule::read_accounts(const std::string& config_pa
 // config already carries one auto-claim target, so an empty list here means
 // auto-claim is off rather than unconfigured.
 StdLogosResult LogosBlockchainModule::read_pow_config(const std::string& config_path) {
+    REQUIRE_CALLER_TRUSTED();
+
     const fs::path config = localPathFromFileUrl(config_path);
     if (config.empty()) {
         return result::err("Config path was not specified.");
@@ -1161,16 +1186,20 @@ StdLogosResult LogosBlockchainModule::read_pow_config(const std::string& config_
         const std::string public_key = cfg.scalarAt((base + "/public_key").c_str());
         if (public_key.empty())
             break;
-        targets.push_back(nlohmann::json{
-            {"public_key", public_key},
-            {"threshold", cfg.scalarAt((base + "/threshold").c_str())},
-        });
+        targets.push_back(
+            nlohmann::json{
+                {"public_key", public_key},
+                {"threshold", cfg.scalarAt((base + "/threshold").c_str())},
+            }
+        );
     }
     obj["auto_claim_targets"] = std::move(targets);
     return result::ok(obj.dump());
 }
 
 StdLogosResult LogosBlockchainModule::get_peer_id(const std::string& config_path) {
+    REQUIRE_CALLER_TRUSTED();
+
     const std::string config = localPathFromFileUrl(config_path);
 
     auto [value, error] = ::get_peer_id(config.c_str());
@@ -1189,6 +1218,8 @@ StdLogosResult LogosBlockchainModule::get_peer_id(const std::string& config_path
 // Wallet
 
 StdLogosResult LogosBlockchainModule::wallet_get_balance(const std::string& address_hex) const {
+    REQUIRE_CALLER_TRUSTED();
+
     fprintf(stderr, "wallet_get_balance: address_hex=%s\n", address_hex.c_str());
     if (!node) {
         return result::err("The node is not running.");
@@ -1214,6 +1245,8 @@ StdLogosResult LogosBlockchainModule::wallet_transfer_funds(
     const std::string& amount,
     const std::string& optional_tip_hex
 ) const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1275,6 +1308,8 @@ StdLogosResult LogosBlockchainModule::wallet_transfer_funds(
 }
 
 StdLogosResult LogosBlockchainModule::wallet_get_known_addresses() const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         fprintf(stderr, "Could not execute the operation: The node is not running.\n");
         return result::err("The node is not running.");
@@ -1308,6 +1343,8 @@ StdLogosResult LogosBlockchainModule::wallet_get_notes(
     const std::string& wallet_address_hex,
     const std::string& optional_tip_hex
 ) const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1353,6 +1390,8 @@ StdLogosResult LogosBlockchainModule::wallet_get_notes(
 }
 
 StdLogosResult LogosBlockchainModule::wallet_get_leader_aged_notes(const std::string& optional_tip_hex) const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1395,6 +1434,8 @@ StdLogosResult LogosBlockchainModule::wallet_get_leader_aged_notes(const std::st
 }
 
 StdLogosResult LogosBlockchainModule::leader_claim() const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1416,6 +1457,8 @@ StdLogosResult LogosBlockchainModule::channel_deposit(
     const std::string& metadata_hex,
     const std::string& optional_tip_hex
 ) const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1480,6 +1523,8 @@ StdLogosResult LogosBlockchainModule::channel_deposit_with_notes(
     const std::string& max_tx_fee,
     const std::string& optional_tip_hex
 ) const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1593,6 +1638,8 @@ StdLogosResult LogosBlockchainModule::get_channel_state(const std::string& chann
 }
 
 StdLogosResult LogosBlockchainModule::wallet_get_claimable_vouchers() const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1627,6 +1674,8 @@ StdLogosResult LogosBlockchainModule::wallet_get_claimable_vouchers() const {
 }
 
 StdLogosResult LogosBlockchainModule::wallet_fund_tx(const std::string& request_json) const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1664,6 +1713,8 @@ StdLogosResult LogosBlockchainModule::blend_join_as_core_node(
     const std::string& locator,
     const std::string& optional_service_note_id_hex
 ) const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1676,7 +1727,9 @@ StdLogosResult LogosBlockchainModule::blend_join_as_core_node(
     if (!optional_service_note_id_hex.empty()) {
         service_note_id_bytes = parse_address_hex(optional_service_note_id_hex);
         if (static_cast<int>(service_note_id_bytes.size()) != ADDRESS_BYTES) {
-            return result::err("Invalid optional_service_note_id_hex (64 hex characters required, or empty to let the node pick).");
+            return result::err(
+                "Invalid optional_service_note_id_hex (64 hex characters required, or empty to let the node pick)."
+            );
         }
     }
     const uint8_t* service_note_id = service_note_id_bytes.empty() ? nullptr : service_note_id_bytes.data();
@@ -1746,7 +1799,9 @@ std::string LogosBlockchainModule::collectOpenMetricsText() const {
     std::string out(value);
     OperationStatus free_status = free_cstring(value);
     if (!is_ok(&free_status)) {
-        fprintf(stderr, "Failed to free OpenMetrics document: %s\n", operation_status::take_message(free_status).c_str());
+        fprintf(
+            stderr, "Failed to free OpenMetrics document: %s\n", operation_status::take_message(free_status).c_str()
+        );
     }
     return out;
 }
@@ -1942,6 +1997,8 @@ StdLogosResult LogosBlockchainModule::get_time_info() const {
 // PoW
 
 StdLogosResult LogosBlockchainModule::pow_start_mining() const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1951,6 +2008,8 @@ StdLogosResult LogosBlockchainModule::pow_start_mining() const {
 }
 
 StdLogosResult LogosBlockchainModule::pow_stop_mining() const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1960,6 +2019,8 @@ StdLogosResult LogosBlockchainModule::pow_stop_mining() const {
 }
 
 StdLogosResult LogosBlockchainModule::pow_start_auto_claim() const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1969,6 +2030,8 @@ StdLogosResult LogosBlockchainModule::pow_start_auto_claim() const {
 }
 
 StdLogosResult LogosBlockchainModule::pow_stop_auto_claim() const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -1978,6 +2041,8 @@ StdLogosResult LogosBlockchainModule::pow_stop_auto_claim() const {
 }
 
 StdLogosResult LogosBlockchainModule::pow_claim(const std::string& claim_address_hex) const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -2002,6 +2067,8 @@ StdLogosResult LogosBlockchainModule::pow_claim(const std::string& claim_address
 }
 
 StdLogosResult LogosBlockchainModule::pow_claimable_rewards() const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }
@@ -2028,6 +2095,8 @@ StdLogosResult LogosBlockchainModule::pow_claimable_rewards() const {
 }
 
 StdLogosResult LogosBlockchainModule::pow_status() const {
+    REQUIRE_CALLER_TRUSTED();
+
     if (!node) {
         return result::err("The node is not running.");
     }

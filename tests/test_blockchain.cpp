@@ -3,6 +3,7 @@
 
 #include <logos_test.h>
 #include "logos_blockchain_module.h"
+#include "test_callers.h"
 
 #include <cstdlib>
 #include <algorithm>
@@ -41,6 +42,10 @@ struct TempDir {
     std::string filePath(const std::string& name) const { return (path / name).string(); }
 };
 
+static bool is_caller_refused(const StdLogosResult& result) {
+    return !result.success && contains(result.error, "not allowed");
+}
+
 // Helper: create a module with a running (mocked) node.
 static LogosBlockchainModule* createStartedModule(LogosTestContext& t, TempDir& tmpDir) {
     auto* module = new LogosBlockchainModule();
@@ -61,6 +66,7 @@ static LogosBlockchainModule* createStartedModule(LogosTestContext& t, TempDir& 
 // ============================================================================
 
 LOGOS_TEST(generate_user_config_returns_0_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -71,6 +77,7 @@ LOGOS_TEST(generate_user_config_returns_0_on_success) {
 }
 
 LOGOS_TEST(generate_user_config_returns_1_on_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -80,6 +87,7 @@ LOGOS_TEST(generate_user_config_returns_1_on_failure) {
 }
 
 LOGOS_TEST(generate_user_config_from_json_string) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -107,6 +115,7 @@ static void clearGeneratedPaths() {
 // the per-instance persistence dir. The output keeps its given path as the
 // relative part below the base.
 LOGOS_TEST(generate_user_config_routes_paths_under_persistence_when_flagged) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     module._logosCoreSetContext_("/mod", "id", "/persist/data");
@@ -128,6 +137,7 @@ LOGOS_TEST(generate_user_config_routes_paths_under_persistence_when_flagged) {
 // A root-anchored output (the UI's "//user_config.yaml" artifact) is treated as
 // relative to the base, not written to the read-only filesystem root.
 LOGOS_TEST(generate_user_config_routes_root_anchored_output_under_persistence) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     module._logosCoreSetContext_("/mod", "id", "/persist/data");
@@ -142,6 +152,7 @@ LOGOS_TEST(generate_user_config_routes_root_anchored_output_under_persistence) {
 
 // With no output given, the config defaults to <base>/user_config.yaml.
 LOGOS_TEST(generate_user_config_defaults_output_under_persistence) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     module._logosCoreSetContext_("/mod", "id", "/persist/data");
@@ -156,6 +167,7 @@ LOGOS_TEST(generate_user_config_defaults_output_under_persistence) {
 // A host load WITHOUT the flag (e.g. logoscore-cli) does NOT redirect any path,
 // even though the persistence path is populated.
 LOGOS_TEST(generate_user_config_host_without_flag_leaves_paths_unset) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     module._logosCoreSetContext_("/mod", "id", "/persist/data");
@@ -175,6 +187,7 @@ LOGOS_TEST(generate_user_config_host_without_flag_leaves_paths_unset) {
 
 // An explicitly provided path wins over the flag; the others are still routed.
 LOGOS_TEST(generate_user_config_explicit_path_wins_over_flag) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     module._logosCoreSetContext_("/mod", "id", "/persist/data");
@@ -192,6 +205,7 @@ LOGOS_TEST(generate_user_config_explicit_path_wins_over_flag) {
 
 // The flag with no host context (standalone) leaves paths unset.
 LOGOS_TEST(generate_user_config_flag_without_context_leaves_paths_unset) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -207,6 +221,7 @@ LOGOS_TEST(generate_user_config_flag_without_context_leaves_paths_unset) {
 }
 
 LOGOS_TEST(generate_user_config_with_all_fields) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -228,6 +243,12 @@ LOGOS_TEST(generate_user_config_with_all_fields) {
     LOGOS_ASSERT_TRUE(module.generate_user_config(args).success);
 }
 
+LOGOS_TEST(generate_user_config_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.generate_user_config("{}")));
+}
+
 // ============================================================================
 // State management — does_state_exist / purge_state
 // ============================================================================
@@ -243,6 +264,7 @@ static void writeFile(const fs::path& path, const std::string& content) {
 }
 
 LOGOS_TEST(does_state_exist_tracks_the_routed_directory) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     LOGOS_ASSERT_TRUE(tmpDir.isValid());
@@ -264,6 +286,7 @@ LOGOS_TEST(does_state_exist_tracks_the_routed_directory) {
 
 // Nothing was laid out by the module, so there is no directory to report on.
 LOGOS_TEST(does_state_exist_errors_without_a_persistence_path) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -274,6 +297,7 @@ LOGOS_TEST(does_state_exist_errors_without_a_persistence_path) {
 
 // The config and keystore stay, so the node keeps its identity and resyncs.
 LOGOS_TEST(purge_state_removes_the_state_directory_only) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     LOGOS_ASSERT_TRUE(tmpDir.isValid());
@@ -297,6 +321,7 @@ LOGOS_TEST(purge_state_removes_the_state_directory_only) {
 
 // Purging an instance that never ran is a no-op, not an error.
 LOGOS_TEST(purge_state_succeeds_when_there_is_nothing_to_remove) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     LOGOS_ASSERT_TRUE(tmpDir.isValid());
@@ -308,6 +333,7 @@ LOGOS_TEST(purge_state_succeeds_when_there_is_nothing_to_remove) {
 }
 
 LOGOS_TEST(purge_state_refuses_while_the_node_is_running) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     LOGOS_ASSERT_TRUE(tmpDir.isValid());
@@ -328,6 +354,7 @@ LOGOS_TEST(purge_state_refuses_while_the_node_is_running) {
 // The drift guard: whatever path generate_user_config hands the node is the one
 // purge_state removes.
 LOGOS_TEST(purge_state_removes_the_path_generate_user_config_routes_to) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     LOGOS_ASSERT_TRUE(tmpDir.isValid());
@@ -348,6 +375,7 @@ LOGOS_TEST(purge_state_removes_the_path_generate_user_config_routes_to) {
 
 // An unreadable directory is reported, not folded into "no state".
 LOGOS_TEST(does_state_exist_errors_when_the_directory_cannot_be_read) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     if (geteuid() == 0) {
         return; // root ignores the permission bits this relies on
@@ -369,7 +397,14 @@ LOGOS_TEST(does_state_exist_errors_when_the_directory_cannot_be_read) {
     LOGOS_ASSERT_TRUE(contains(result.error, "Failed to check"));
 }
 
+LOGOS_TEST(does_state_exist_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.does_state_exist()));
+}
+
 LOGOS_TEST(purge_state_requires_a_persistence_path) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -378,17 +413,25 @@ LOGOS_TEST(purge_state_requires_a_persistence_path) {
     LOGOS_ASSERT_TRUE(contains(result.error, "persistence path"));
 }
 
+LOGOS_TEST(purge_state_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.purge_state()));
+}
+
 // ============================================================================
 // No-node error paths — all methods should fail gracefully
 // ============================================================================
 
 LOGOS_TEST(stop_without_node_returns_1) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     LOGOS_ASSERT_FALSE(module.stop().success);
 }
 
 LOGOS_TEST(wallet_get_balance_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.wallet_get_balance(VALID_HEX);
@@ -397,6 +440,7 @@ LOGOS_TEST(wallet_get_balance_without_node_returns_error) {
 }
 
 LOGOS_TEST(wallet_transfer_funds_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.wallet_transfer_funds(VALID_HEX, {VALID_HEX}, VALID_HEX, "100", "");
@@ -405,6 +449,7 @@ LOGOS_TEST(wallet_transfer_funds_without_node_returns_error) {
 }
 
 LOGOS_TEST(leader_claim_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.leader_claim();
@@ -413,6 +458,7 @@ LOGOS_TEST(leader_claim_without_node_returns_error) {
 }
 
 LOGOS_TEST(channel_deposit_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.channel_deposit(VALID_HEX, VALID_HEX, "100", "", "");
@@ -421,6 +467,7 @@ LOGOS_TEST(channel_deposit_without_node_returns_error) {
 }
 
 LOGOS_TEST(channel_deposit_with_notes_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.channel_deposit_with_notes(
@@ -430,6 +477,7 @@ LOGOS_TEST(channel_deposit_with_notes_without_node_returns_error) {
 }
 
 LOGOS_TEST(wallet_get_notes_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.wallet_get_notes(VALID_HEX, "");
@@ -438,6 +486,7 @@ LOGOS_TEST(wallet_get_notes_without_node_returns_error) {
 }
 
 LOGOS_TEST(wallet_get_leader_aged_notes_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.wallet_get_leader_aged_notes("");
@@ -446,12 +495,14 @@ LOGOS_TEST(wallet_get_leader_aged_notes_without_node_returns_error) {
 }
 
 LOGOS_TEST(wallet_get_known_addresses_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     LOGOS_ASSERT_FALSE(module.wallet_get_known_addresses().success);
 }
 
 LOGOS_TEST(blend_join_as_core_node_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.blend_join_as_core_node("locator1", VALID_HEX);
@@ -527,6 +578,7 @@ LOGOS_TEST(get_time_info_without_node_returns_error) {
 }
 
 LOGOS_TEST(pow_start_mining_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.pow_start_mining();
@@ -535,6 +587,7 @@ LOGOS_TEST(pow_start_mining_without_node_returns_error) {
 }
 
 LOGOS_TEST(pow_stop_mining_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.pow_stop_mining();
@@ -543,6 +596,7 @@ LOGOS_TEST(pow_stop_mining_without_node_returns_error) {
 }
 
 LOGOS_TEST(pow_start_auto_claim_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.pow_start_auto_claim();
@@ -551,6 +605,7 @@ LOGOS_TEST(pow_start_auto_claim_without_node_returns_error) {
 }
 
 LOGOS_TEST(pow_stop_auto_claim_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.pow_stop_auto_claim();
@@ -559,6 +614,7 @@ LOGOS_TEST(pow_stop_auto_claim_without_node_returns_error) {
 }
 
 LOGOS_TEST(pow_claim_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.pow_claim("");
@@ -567,6 +623,7 @@ LOGOS_TEST(pow_claim_without_node_returns_error) {
 }
 
 LOGOS_TEST(pow_claimable_rewards_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.pow_claimable_rewards();
@@ -575,6 +632,7 @@ LOGOS_TEST(pow_claimable_rewards_without_node_returns_error) {
 }
 
 LOGOS_TEST(pow_status_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.pow_status();
@@ -591,6 +649,7 @@ LOGOS_TEST(get_channel_state_without_node_returns_error) {
 }
 
 LOGOS_TEST(wallet_fund_tx_without_node_returns_error) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.wallet_fund_tx("{}");
@@ -611,6 +670,7 @@ LOGOS_TEST(submit_signed_transaction_without_node_returns_error) {
 // ============================================================================
 
 LOGOS_TEST(start_succeeds_with_mocked_dependencies) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     LOGOS_ASSERT_TRUE(tmpDir.isValid());
@@ -625,6 +685,7 @@ LOGOS_TEST(start_succeeds_with_mocked_dependencies) {
 }
 
 LOGOS_TEST(start_fails_when_processed_blocks_subscription_fails) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     LogosBlockchainModule module;
@@ -637,6 +698,7 @@ LOGOS_TEST(start_fails_when_processed_blocks_subscription_fails) {
 }
 
 LOGOS_TEST(start_fails_when_lib_blocks_subscription_fails) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     LogosBlockchainModule module;
@@ -650,6 +712,7 @@ LOGOS_TEST(start_fails_when_lib_blocks_subscription_fails) {
 }
 
 LOGOS_TEST(start_returns_1_when_already_running) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -659,7 +722,14 @@ LOGOS_TEST(start_returns_1_when_already_running) {
     delete module;
 }
 
+LOGOS_TEST(start_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.start("", "")));
+}
+
 LOGOS_TEST(stop_succeeds_with_running_node) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -670,6 +740,12 @@ LOGOS_TEST(stop_succeeds_with_running_node) {
     delete module;
 }
 
+LOGOS_TEST(stop_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.stop()));
+}
+
 // ============================================================================
 // Input validation (requires running node)
 // ============================================================================
@@ -677,6 +753,7 @@ LOGOS_TEST(stop_succeeds_with_running_node) {
 // wallet_get_balance validation
 
 LOGOS_TEST(wallet_get_balance_rejects_short_hex) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -689,6 +766,7 @@ LOGOS_TEST(wallet_get_balance_rejects_short_hex) {
 }
 
 LOGOS_TEST(wallet_get_balance_rejects_long_hex) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -700,6 +778,7 @@ LOGOS_TEST(wallet_get_balance_rejects_long_hex) {
 }
 
 LOGOS_TEST(wallet_get_balance_rejects_invalid_chars) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -714,6 +793,7 @@ LOGOS_TEST(wallet_get_balance_rejects_invalid_chars) {
 // wallet_transfer_funds validation
 
 LOGOS_TEST(wallet_transfer_funds_rejects_invalid_amount) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -726,6 +806,7 @@ LOGOS_TEST(wallet_transfer_funds_rejects_invalid_amount) {
 }
 
 LOGOS_TEST(wallet_transfer_funds_rejects_invalid_change_key) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -738,6 +819,7 @@ LOGOS_TEST(wallet_transfer_funds_rejects_invalid_change_key) {
 }
 
 LOGOS_TEST(wallet_transfer_funds_rejects_invalid_recipient) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -750,6 +832,7 @@ LOGOS_TEST(wallet_transfer_funds_rejects_invalid_recipient) {
 }
 
 LOGOS_TEST(wallet_transfer_funds_rejects_empty_senders) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -762,6 +845,7 @@ LOGOS_TEST(wallet_transfer_funds_rejects_empty_senders) {
 }
 
 LOGOS_TEST(wallet_transfer_funds_rejects_invalid_sender_address) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -774,6 +858,7 @@ LOGOS_TEST(wallet_transfer_funds_rejects_invalid_sender_address) {
 }
 
 LOGOS_TEST(wallet_transfer_funds_rejects_invalid_optional_tip) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -788,6 +873,7 @@ LOGOS_TEST(wallet_transfer_funds_rejects_invalid_optional_tip) {
 // blend_join_as_core_node validation
 
 LOGOS_TEST(blend_join_rejects_empty_locator) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -800,6 +886,7 @@ LOGOS_TEST(blend_join_rejects_empty_locator) {
 }
 
 LOGOS_TEST(blend_join_rejects_invalid_service_note_id) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -814,6 +901,7 @@ LOGOS_TEST(blend_join_rejects_invalid_service_note_id) {
 // get_block / get_transaction validation
 
 LOGOS_TEST(get_block_rejects_invalid_hex) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -826,6 +914,7 @@ LOGOS_TEST(get_block_rejects_invalid_hex) {
 }
 
 LOGOS_TEST(get_transaction_rejects_invalid_hex) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -838,6 +927,7 @@ LOGOS_TEST(get_transaction_rejects_invalid_hex) {
 }
 
 LOGOS_TEST(get_block_events_rejects_invalid_hex) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -850,6 +940,7 @@ LOGOS_TEST(get_block_events_rejects_invalid_hex) {
 }
 
 LOGOS_TEST(get_channel_state_rejects_invalid_hex) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -866,6 +957,7 @@ LOGOS_TEST(get_channel_state_rejects_invalid_hex) {
 // ============================================================================
 
 LOGOS_TEST(wallet_get_balance_accepts_0x_prefix) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -887,6 +979,7 @@ LOGOS_TEST(wallet_get_balance_accepts_0x_prefix) {
 // Wallet
 
 LOGOS_TEST(wallet_get_balance_returns_balance_string) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -903,6 +996,7 @@ LOGOS_TEST(wallet_get_balance_returns_balance_string) {
 }
 
 LOGOS_TEST(wallet_get_balance_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -915,7 +1009,14 @@ LOGOS_TEST(wallet_get_balance_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(wallet_get_balance_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.wallet_get_balance(VALID_HEX)));
+}
+
 LOGOS_TEST(wallet_transfer_funds_returns_tx_hash) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -933,6 +1034,7 @@ LOGOS_TEST(wallet_transfer_funds_returns_tx_hash) {
 }
 
 LOGOS_TEST(wallet_transfer_funds_with_optional_tip) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -947,6 +1049,7 @@ LOGOS_TEST(wallet_transfer_funds_with_optional_tip) {
 }
 
 LOGOS_TEST(wallet_transfer_funds_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -960,6 +1063,7 @@ LOGOS_TEST(wallet_transfer_funds_returns_error_on_ffi_failure) {
 }
 
 LOGOS_TEST(leader_claim_returns_tx_hash) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -977,6 +1081,7 @@ LOGOS_TEST(leader_claim_returns_tx_hash) {
 }
 
 LOGOS_TEST(leader_claim_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -989,7 +1094,14 @@ LOGOS_TEST(leader_claim_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(leader_claim_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.leader_claim()));
+}
+
 LOGOS_TEST(channel_deposit_returns_tx_hash) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1007,6 +1119,7 @@ LOGOS_TEST(channel_deposit_returns_tx_hash) {
 }
 
 LOGOS_TEST(channel_deposit_with_metadata_and_tip) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1021,6 +1134,7 @@ LOGOS_TEST(channel_deposit_with_metadata_and_tip) {
 }
 
 LOGOS_TEST(channel_deposit_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1035,6 +1149,7 @@ LOGOS_TEST(channel_deposit_returns_error_on_ffi_failure) {
 }
 
 LOGOS_TEST(channel_deposit_rejects_invalid_amount) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1047,6 +1162,7 @@ LOGOS_TEST(channel_deposit_rejects_invalid_amount) {
 }
 
 LOGOS_TEST(channel_deposit_rejects_zero_amount) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1059,6 +1175,7 @@ LOGOS_TEST(channel_deposit_rejects_zero_amount) {
 }
 
 LOGOS_TEST(channel_deposit_rejects_invalid_channel_id) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1071,6 +1188,7 @@ LOGOS_TEST(channel_deposit_rejects_invalid_channel_id) {
 }
 
 LOGOS_TEST(channel_deposit_rejects_invalid_funding_key) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1083,6 +1201,7 @@ LOGOS_TEST(channel_deposit_rejects_invalid_funding_key) {
 }
 
 LOGOS_TEST(channel_deposit_rejects_invalid_metadata) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1095,6 +1214,7 @@ LOGOS_TEST(channel_deposit_rejects_invalid_metadata) {
 }
 
 LOGOS_TEST(channel_deposit_rejects_invalid_optional_tip) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1106,7 +1226,14 @@ LOGOS_TEST(channel_deposit_rejects_invalid_optional_tip) {
     delete module;
 }
 
+LOGOS_TEST(channel_deposit_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.channel_deposit(VALID_HEX, VALID_HEX, "100", "", "")));
+}
+
 LOGOS_TEST(wallet_get_notes_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1128,6 +1255,7 @@ LOGOS_TEST(wallet_get_notes_returns_json_on_success) {
 }
 
 LOGOS_TEST(wallet_get_notes_returns_empty_notes_array) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1143,6 +1271,7 @@ LOGOS_TEST(wallet_get_notes_returns_empty_notes_array) {
 }
 
 LOGOS_TEST(wallet_get_notes_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1157,6 +1286,7 @@ LOGOS_TEST(wallet_get_notes_returns_error_on_ffi_failure) {
 }
 
 LOGOS_TEST(wallet_get_notes_rejects_invalid_address) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1168,7 +1298,14 @@ LOGOS_TEST(wallet_get_notes_rejects_invalid_address) {
     delete module;
 }
 
+LOGOS_TEST(wallet_get_notes_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.wallet_get_notes(VALID_HEX, "")));
+}
+
 LOGOS_TEST(wallet_get_leader_aged_notes_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1192,6 +1329,7 @@ LOGOS_TEST(wallet_get_leader_aged_notes_returns_json_on_success) {
 }
 
 LOGOS_TEST(wallet_get_leader_aged_notes_returns_empty_notes_array) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1209,6 +1347,7 @@ LOGOS_TEST(wallet_get_leader_aged_notes_returns_empty_notes_array) {
 }
 
 LOGOS_TEST(wallet_get_leader_aged_notes_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1223,6 +1362,7 @@ LOGOS_TEST(wallet_get_leader_aged_notes_returns_error_on_ffi_failure) {
 }
 
 LOGOS_TEST(wallet_get_leader_aged_notes_rejects_invalid_optional_tip) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1235,7 +1375,14 @@ LOGOS_TEST(wallet_get_leader_aged_notes_rejects_invalid_optional_tip) {
     delete module;
 }
 
+LOGOS_TEST(wallet_get_leader_aged_notes_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.wallet_get_leader_aged_notes("")));
+}
+
 LOGOS_TEST(channel_deposit_with_notes_returns_tx_hash) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1254,6 +1401,7 @@ LOGOS_TEST(channel_deposit_with_notes_returns_tx_hash) {
 }
 
 LOGOS_TEST(channel_deposit_with_notes_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1269,6 +1417,7 @@ LOGOS_TEST(channel_deposit_with_notes_returns_error_on_ffi_failure) {
 }
 
 LOGOS_TEST(channel_deposit_with_notes_rejects_empty_notes) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1282,6 +1431,7 @@ LOGOS_TEST(channel_deposit_with_notes_rejects_empty_notes) {
 }
 
 LOGOS_TEST(channel_deposit_with_notes_rejects_invalid_note_id) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1295,6 +1445,7 @@ LOGOS_TEST(channel_deposit_with_notes_rejects_invalid_note_id) {
 }
 
 LOGOS_TEST(channel_deposit_with_notes_rejects_empty_funding_keys) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1308,6 +1459,7 @@ LOGOS_TEST(channel_deposit_with_notes_rejects_empty_funding_keys) {
 }
 
 LOGOS_TEST(channel_deposit_with_notes_rejects_invalid_max_tx_fee) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1320,7 +1472,14 @@ LOGOS_TEST(channel_deposit_with_notes_rejects_invalid_max_tx_fee) {
     delete module;
 }
 
+LOGOS_TEST(channel_deposit_with_notes_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.channel_deposit_with_notes(VALID_HEX, {VALID_HEX}, "", VALID_HEX, {VALID_HEX}, "1", "")));
+}
+
 LOGOS_TEST(wallet_transfer_funds_single_sender_via_vector) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1335,6 +1494,7 @@ LOGOS_TEST(wallet_transfer_funds_single_sender_via_vector) {
 }
 
 LOGOS_TEST(wallet_transfer_funds_multiple_senders) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1348,7 +1508,14 @@ LOGOS_TEST(wallet_transfer_funds_multiple_senders) {
     delete module;
 }
 
+LOGOS_TEST(wallet_transfer_funds_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.wallet_transfer_funds(VALID_HEX, {VALID_HEX}, VALID_HEX, "100", "")));
+}
+
 LOGOS_TEST(wallet_get_known_addresses_returns_addresses) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1369,6 +1536,7 @@ LOGOS_TEST(wallet_get_known_addresses_returns_addresses) {
 }
 
 LOGOS_TEST(wallet_get_known_addresses_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1381,7 +1549,14 @@ LOGOS_TEST(wallet_get_known_addresses_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(wallet_get_known_addresses_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.wallet_get_known_addresses()));
+}
+
 LOGOS_TEST(wallet_get_claimable_vouchers_returns_json) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1403,6 +1578,7 @@ LOGOS_TEST(wallet_get_claimable_vouchers_returns_json) {
 }
 
 LOGOS_TEST(wallet_get_claimable_vouchers_reports_rewards) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1421,6 +1597,7 @@ LOGOS_TEST(wallet_get_claimable_vouchers_reports_rewards) {
 }
 
 LOGOS_TEST(wallet_get_claimable_vouchers_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1434,7 +1611,14 @@ LOGOS_TEST(wallet_get_claimable_vouchers_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(wallet_get_claimable_vouchers_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.wallet_get_claimable_vouchers()));
+}
+
 LOGOS_TEST(wallet_fund_tx_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1452,6 +1636,7 @@ LOGOS_TEST(wallet_fund_tx_returns_json_on_success) {
 }
 
 LOGOS_TEST(wallet_fund_tx_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1465,9 +1650,16 @@ LOGOS_TEST(wallet_fund_tx_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(wallet_fund_tx_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.wallet_fund_tx("{}")));
+}
+
 // Transactions
 
 LOGOS_TEST(submit_signed_transaction_returns_tx_hash) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1486,6 +1678,7 @@ LOGOS_TEST(submit_signed_transaction_returns_tx_hash) {
 }
 
 LOGOS_TEST(submit_signed_transaction_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1502,6 +1695,7 @@ LOGOS_TEST(submit_signed_transaction_returns_error_on_ffi_failure) {
 // Channel state
 
 LOGOS_TEST(get_channel_state_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1519,6 +1713,7 @@ LOGOS_TEST(get_channel_state_returns_json_on_success) {
 }
 
 LOGOS_TEST(get_channel_state_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1535,6 +1730,7 @@ LOGOS_TEST(get_channel_state_returns_error_on_ffi_failure) {
 // Blend
 
 LOGOS_TEST(blend_join_as_core_node_returns_declaration_id) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1553,6 +1749,7 @@ LOGOS_TEST(blend_join_as_core_node_returns_declaration_id) {
 }
 
 LOGOS_TEST(blend_join_as_core_node_lets_the_node_pick_the_note_when_none_is_given) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1568,6 +1765,7 @@ LOGOS_TEST(blend_join_as_core_node_lets_the_node_pick_the_note_when_none_is_give
 }
 
 LOGOS_TEST(blend_join_as_core_node_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1580,7 +1778,14 @@ LOGOS_TEST(blend_join_as_core_node_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(blend_join_as_core_node_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.blend_join_as_core_node("", "")));
+}
+
 LOGOS_TEST(blend_info_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1598,6 +1803,7 @@ LOGOS_TEST(blend_info_returns_json_on_success) {
 }
 
 LOGOS_TEST(blend_info_returns_null_when_not_joined) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1614,6 +1820,7 @@ LOGOS_TEST(blend_info_returns_null_when_not_joined) {
 }
 
 LOGOS_TEST(blend_info_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1630,6 +1837,7 @@ LOGOS_TEST(blend_info_returns_error_on_ffi_failure) {
 // Chain
 
 LOGOS_TEST(get_chain_id_returns_chain_id_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1647,6 +1855,7 @@ LOGOS_TEST(get_chain_id_returns_chain_id_on_success) {
 }
 
 LOGOS_TEST(get_chain_id_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1663,6 +1872,7 @@ LOGOS_TEST(get_chain_id_returns_error_on_ffi_failure) {
 // Metrics
 
 LOGOS_TEST(collect_open_metrics_text_returns_document_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1679,6 +1889,7 @@ LOGOS_TEST(collect_open_metrics_text_returns_document_on_success) {
 }
 
 LOGOS_TEST(collect_open_metrics_text_returns_empty_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1693,6 +1904,7 @@ LOGOS_TEST(collect_open_metrics_text_returns_empty_on_ffi_failure) {
 // Network
 
 LOGOS_TEST(get_network_info_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1716,6 +1928,7 @@ LOGOS_TEST(get_network_info_returns_json_on_success) {
 }
 
 LOGOS_TEST(get_network_info_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1732,6 +1945,7 @@ LOGOS_TEST(get_network_info_returns_error_on_ffi_failure) {
 // Explorer
 
 LOGOS_TEST(get_block_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1751,6 +1965,7 @@ LOGOS_TEST(get_block_returns_json_on_success) {
 }
 
 LOGOS_TEST(get_block_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1764,6 +1979,7 @@ LOGOS_TEST(get_block_returns_error_on_ffi_failure) {
 }
 
 LOGOS_TEST(get_blocks_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1780,6 +1996,7 @@ LOGOS_TEST(get_blocks_returns_json_on_success) {
 }
 
 LOGOS_TEST(get_blocks_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1792,6 +2009,7 @@ LOGOS_TEST(get_blocks_returns_error_on_ffi_failure) {
 }
 
 LOGOS_TEST(get_transaction_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1809,6 +2027,7 @@ LOGOS_TEST(get_transaction_returns_json_on_success) {
 }
 
 LOGOS_TEST(get_transaction_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1823,6 +2042,7 @@ LOGOS_TEST(get_transaction_returns_error_on_ffi_failure) {
 // Cryptarchia
 
 LOGOS_TEST(get_cryptarchia_info_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1851,6 +2071,7 @@ LOGOS_TEST(get_cryptarchia_info_returns_json_on_success) {
 }
 
 LOGOS_TEST(get_cryptarchia_info_not_started_mode) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1865,6 +2086,7 @@ LOGOS_TEST(get_cryptarchia_info_not_started_mode) {
 }
 
 LOGOS_TEST(get_cryptarchia_info_bootstrapping_mode) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1879,6 +2101,7 @@ LOGOS_TEST(get_cryptarchia_info_bootstrapping_mode) {
 }
 
 LOGOS_TEST(get_cryptarchia_info_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1891,6 +2114,7 @@ LOGOS_TEST(get_cryptarchia_info_returns_error_on_ffi_failure) {
 }
 
 LOGOS_TEST(get_block_events_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1908,6 +2132,7 @@ LOGOS_TEST(get_block_events_returns_json_on_success) {
 }
 
 LOGOS_TEST(get_block_events_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1922,6 +2147,7 @@ LOGOS_TEST(get_block_events_returns_error_on_ffi_failure) {
 // Time
 
 LOGOS_TEST(get_time_info_returns_json_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1947,6 +2173,7 @@ LOGOS_TEST(get_time_info_returns_json_on_success) {
 }
 
 LOGOS_TEST(get_time_info_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1963,6 +2190,7 @@ LOGOS_TEST(get_time_info_returns_error_on_ffi_failure) {
 // ============================================================================
 
 LOGOS_TEST(pow_start_mining_succeeds) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1976,6 +2204,7 @@ LOGOS_TEST(pow_start_mining_succeeds) {
 }
 
 LOGOS_TEST(pow_start_mining_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1987,7 +2216,14 @@ LOGOS_TEST(pow_start_mining_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(pow_start_mining_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.pow_start_mining()));
+}
+
 LOGOS_TEST(pow_stop_mining_succeeds) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2001,6 +2237,7 @@ LOGOS_TEST(pow_stop_mining_succeeds) {
 }
 
 LOGOS_TEST(pow_stop_mining_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2012,7 +2249,14 @@ LOGOS_TEST(pow_stop_mining_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(pow_stop_mining_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.pow_stop_mining()));
+}
+
 LOGOS_TEST(pow_start_auto_claim_succeeds) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2026,6 +2270,7 @@ LOGOS_TEST(pow_start_auto_claim_succeeds) {
 }
 
 LOGOS_TEST(pow_start_auto_claim_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2037,7 +2282,14 @@ LOGOS_TEST(pow_start_auto_claim_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(pow_start_auto_claim_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.pow_start_auto_claim()));
+}
+
 LOGOS_TEST(pow_stop_auto_claim_succeeds) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2051,6 +2303,7 @@ LOGOS_TEST(pow_stop_auto_claim_succeeds) {
 }
 
 LOGOS_TEST(pow_stop_auto_claim_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2062,7 +2315,14 @@ LOGOS_TEST(pow_stop_auto_claim_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(pow_stop_auto_claim_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.pow_stop_auto_claim()));
+}
+
 LOGOS_TEST(pow_claim_returns_tx_hash_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2084,6 +2344,7 @@ LOGOS_TEST(pow_claim_returns_tx_hash_on_success) {
 extern std::string g_lastPowClaimAddress;
 
 LOGOS_TEST(pow_claim_with_empty_address_passes_null) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2098,6 +2359,7 @@ LOGOS_TEST(pow_claim_with_empty_address_passes_null) {
 }
 
 LOGOS_TEST(pow_claim_forwards_claim_address) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2112,6 +2374,7 @@ LOGOS_TEST(pow_claim_forwards_claim_address) {
 }
 
 LOGOS_TEST(pow_claim_rejects_invalid_claim_address) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2129,6 +2392,7 @@ LOGOS_TEST(pow_claim_rejects_invalid_claim_address) {
 }
 
 LOGOS_TEST(pow_claim_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2142,7 +2406,14 @@ LOGOS_TEST(pow_claim_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(pow_claim_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.pow_claim(VALID_HEX)));
+}
+
 LOGOS_TEST(pow_claimable_rewards_returns_json) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2163,6 +2434,7 @@ LOGOS_TEST(pow_claimable_rewards_returns_json) {
 }
 
 LOGOS_TEST(pow_claimable_rewards_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2176,7 +2448,14 @@ LOGOS_TEST(pow_claimable_rewards_returns_error_on_ffi_failure) {
     delete module;
 }
 
+LOGOS_TEST(pow_claimable_rewards_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.pow_claimable_rewards()));
+}
+
 LOGOS_TEST(pow_status_returns_json) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2211,6 +2490,7 @@ LOGOS_TEST(pow_status_returns_json) {
 }
 
 LOGOS_TEST(pow_status_reports_slot_ticks_and_unreadable_balances) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2233,6 +2513,7 @@ LOGOS_TEST(pow_status_reports_slot_ticks_and_unreadable_balances) {
 }
 
 LOGOS_TEST(pow_status_reports_no_targets_when_auto_claim_is_unconfigured) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2248,6 +2529,7 @@ LOGOS_TEST(pow_status_reports_no_targets_when_auto_claim_is_unconfigured) {
 }
 
 LOGOS_TEST(pow_status_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2259,6 +2541,12 @@ LOGOS_TEST(pow_status_returns_error_on_ffi_failure) {
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "mock error"));
     delete module;
+}
+
+LOGOS_TEST(pow_status_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.pow_status()));
 }
 
 // ============================================================================
@@ -2275,6 +2563,7 @@ extern std::string g_lastProcessedBlockEventJson;
 extern std::string g_lastLibBlockEventJson;
 
 LOGOS_TEST(processed_block_stream_forwards_json_and_null_sentinel) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2291,6 +2580,7 @@ LOGOS_TEST(processed_block_stream_forwards_json_and_null_sentinel) {
 }
 
 LOGOS_TEST(lib_block_stream_forwards_json_and_null_sentinel) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2307,6 +2597,7 @@ LOGOS_TEST(lib_block_stream_forwards_json_and_null_sentinel) {
 }
 
 LOGOS_TEST(new_block_stream_forwards_wrapped_json_and_null_sentinel) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2337,6 +2628,7 @@ LOGOS_TEST(subscribe_fails_when_node_not_running) {
 }
 
 LOGOS_TEST(subscribe_refuses_while_subscribed) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2354,6 +2646,7 @@ LOGOS_TEST(subscribe_refuses_while_subscribed) {
 }
 
 LOGOS_TEST(subscribe_after_stream_ended) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2376,6 +2669,7 @@ LOGOS_TEST(subscribe_after_stream_ended) {
 }
 
 LOGOS_TEST(subscribe_can_retry_after_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2394,6 +2688,7 @@ LOGOS_TEST(subscribe_can_retry_after_failure) {
 }
 
 LOGOS_TEST(restart_subscribes_streams_again) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2408,6 +2703,7 @@ LOGOS_TEST(restart_subscribes_streams_again) {
 
 // Stream events are not delivered after the module stops (s_instance cleared).
 LOGOS_TEST(stream_events_not_delivered_after_stop) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -2425,6 +2721,7 @@ LOGOS_TEST(stream_events_not_delivered_after_stop) {
 // ============================================================================
 
 LOGOS_TEST(participate_returns_0_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2436,6 +2733,7 @@ LOGOS_TEST(participate_returns_0_on_success) {
 }
 
 LOGOS_TEST(participate_returns_1_on_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2444,11 +2742,17 @@ LOGOS_TEST(participate_returns_1_on_failure) {
     LOGOS_ASSERT_FALSE(module.participate("/tmp/config.yaml", "/tmp/out", "", 0).success);
 }
 
+LOGOS_TEST(participate_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LOGOS_ASSERT_TRUE(is_caller_refused(LogosBlockchainModule::participate("", "", "", 0)));
+}
+
 // ============================================================================
 // Keystore (generate_key / add_key / remove_key)
 // ============================================================================
 
 LOGOS_TEST(generate_key_returns_id_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2463,6 +2767,7 @@ LOGOS_TEST(generate_key_returns_id_on_success) {
 }
 
 LOGOS_TEST(generate_key_accepts_zk_type) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2474,6 +2779,7 @@ LOGOS_TEST(generate_key_accepts_zk_type) {
 }
 
 LOGOS_TEST(generate_key_rejects_invalid_key_type) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2484,6 +2790,7 @@ LOGOS_TEST(generate_key_rejects_invalid_key_type) {
 }
 
 LOGOS_TEST(generate_key_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2493,7 +2800,13 @@ LOGOS_TEST(generate_key_returns_error_on_ffi_failure) {
     LOGOS_ASSERT_FALSE(result.success);
 }
 
+LOGOS_TEST(generate_key_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LOGOS_ASSERT_TRUE(is_caller_refused(LogosBlockchainModule::generate_key("", "ed25519", "")));
+}
+
 LOGOS_TEST(add_key_returns_0_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2504,6 +2817,7 @@ LOGOS_TEST(add_key_returns_0_on_success) {
 }
 
 LOGOS_TEST(add_key_rejects_invalid_key_type) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2512,6 +2826,7 @@ LOGOS_TEST(add_key_rejects_invalid_key_type) {
 }
 
 LOGOS_TEST(add_key_returns_1_on_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2520,7 +2835,13 @@ LOGOS_TEST(add_key_returns_1_on_failure) {
     LOGOS_ASSERT_FALSE(module.add_key("/tmp/keystore.yaml", "zk", VALID_HEX, "title").success);
 }
 
+LOGOS_TEST(add_key_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LOGOS_ASSERT_TRUE(is_caller_refused(LogosBlockchainModule::add_key("", "ed25519", VALID_HEX, "")));
+}
+
 LOGOS_TEST(remove_key_returns_0_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2531,6 +2852,7 @@ LOGOS_TEST(remove_key_returns_0_on_success) {
 }
 
 LOGOS_TEST(remove_key_returns_1_on_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2539,11 +2861,17 @@ LOGOS_TEST(remove_key_returns_1_on_failure) {
     LOGOS_ASSERT_FALSE(module.remove_key("/tmp/keystore.yaml", "my-key").success);
 }
 
+LOGOS_TEST(remove_key_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LOGOS_ASSERT_TRUE(is_caller_refused(LogosBlockchainModule::remove_key("", "key")));
+}
+
 // ============================================================================
 // Identity (get_peer_id)
 // ============================================================================
 
 LOGOS_TEST(get_peer_id_returns_id_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2558,6 +2886,7 @@ LOGOS_TEST(get_peer_id_returns_id_on_success) {
 }
 
 LOGOS_TEST(get_peer_id_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2567,11 +2896,17 @@ LOGOS_TEST(get_peer_id_returns_error_on_ffi_failure) {
     LOGOS_ASSERT_FALSE(result.success);
 }
 
+LOGOS_TEST(get_peer_id_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LOGOS_ASSERT_TRUE(is_caller_refused(LogosBlockchainModule::get_peer_id("")));
+}
+
 // ============================================================================
 // Effective config (show_config)
 // ============================================================================
 
 LOGOS_TEST(show_config_returns_yaml_on_success) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2587,6 +2922,7 @@ LOGOS_TEST(show_config_returns_yaml_on_success) {
 }
 
 LOGOS_TEST(show_config_returns_error_on_ffi_failure) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
 
@@ -2594,6 +2930,11 @@ LOGOS_TEST(show_config_returns_error_on_ffi_failure) {
 
     StdLogosResult result = module.show_config("/tmp/config.yaml");
     LOGOS_ASSERT_FALSE(result.success);
+}
+
+LOGOS_TEST(show_config_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LOGOS_ASSERT_TRUE(is_caller_refused(LogosBlockchainModule::show_config("")));
 }
 
 // ============================================================================
@@ -2669,6 +3010,7 @@ static nlohmann::json target(const std::string& public_key, const std::string& t
 // Empty target = the leader's funding key: PoS stakes from it, so paying mined
 // rewards there is what turns mining into stake.
 LOGOS_TEST(pow_configure_defaults_an_empty_key_to_the_leader_funding_key) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     LOGOS_ASSERT_TRUE(tmpDir.isValid());
@@ -2691,6 +3033,7 @@ LOGOS_TEST(pow_configure_defaults_an_empty_key_to_the_leader_funding_key) {
 // A 0x prefix and upper case are normalised, so the written target matches the
 // form the node's own config uses.
 LOGOS_TEST(pow_configure_normalises_an_explicit_target) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2713,6 +3056,7 @@ LOGOS_TEST(pow_configure_normalises_an_explicit_target) {
 // The node aborts startup on a target the wallet does not track, so catching it
 // here turns a node that will not boot into an error the caller can act on.
 LOGOS_TEST(pow_configure_rejects_an_untracked_target) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2728,6 +3072,7 @@ LOGOS_TEST(pow_configure_rejects_an_untracked_target) {
 }
 
 LOGOS_TEST(pow_configure_rejects_a_malformed_target) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2742,6 +3087,7 @@ LOGOS_TEST(pow_configure_rejects_a_malformed_target) {
 // Re-running the write must replace the target list, not stack a second one on
 // top of it.
 LOGOS_TEST(pow_configure_replaces_an_existing_target) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2767,6 +3113,7 @@ LOGOS_TEST(pow_configure_replaces_an_existing_target) {
 // A config written before the node had a pow section still gets one, and the
 // rewrite keeps everything else: the KMS section's local tags included.
 LOGOS_TEST(pow_configure_adds_a_missing_pow_section) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = tmpDir.filePath("user_config.yaml");
@@ -2792,6 +3139,7 @@ LOGOS_TEST(pow_configure_adds_a_missing_pow_section) {
 }
 
 LOGOS_TEST(pow_configure_fails_on_a_missing_config) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
 
@@ -2802,6 +3150,7 @@ LOGOS_TEST(pow_configure_fails_on_a_missing_config) {
 }
 
 LOGOS_TEST(pow_configure_caps_the_search_pool) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2819,6 +3168,7 @@ LOGOS_TEST(pow_configure_caps_the_search_pool) {
 // The node types these as NonZeroUsize: a 0 would only surface as a
 // deserialization error at startup.
 LOGOS_TEST(pow_configure_rejects_zero_valued_counts) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2834,6 +3184,7 @@ LOGOS_TEST(pow_configure_rejects_zero_valued_counts) {
 
 // The whole section in one write: the wizard's Confirm sends exactly this.
 LOGOS_TEST(pow_configure_writes_every_setting_in_one_pass) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2869,6 +3220,7 @@ LOGOS_TEST(pow_configure_writes_every_setting_in_one_pass) {
 // An absent field is not the same as a zero one: it leaves that part alone, so
 // a caller can edit targets without restating the mining knobs.
 LOGOS_TEST(pow_configure_leaves_omitted_fields_alone) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2895,6 +3247,7 @@ LOGOS_TEST(pow_configure_leaves_omitted_fields_alone) {
 // An empty list is how auto-claim is turned off: the node arms it at startup
 // only when the target list is non-empty.
 LOGOS_TEST(pow_configure_clears_the_target_list) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2917,6 +3270,7 @@ LOGOS_TEST(pow_configure_clears_the_target_list) {
 // Every field is validated before the file is touched, so one bad target does
 // not leave the accepted mining knobs applied to a half-written section.
 LOGOS_TEST(pow_configure_rejects_a_bad_target_without_writing_the_good_fields) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2938,6 +3292,7 @@ LOGOS_TEST(pow_configure_rejects_a_bad_target_without_writing_the_good_fields) {
 
 // Two entries for one key would make which threshold applies ambiguous.
 LOGOS_TEST(pow_configure_rejects_a_duplicate_key) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2953,6 +3308,7 @@ LOGOS_TEST(pow_configure_rejects_a_duplicate_key) {
 }
 
 LOGOS_TEST(pow_configure_rejects_malformed_json) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -2967,6 +3323,11 @@ LOGOS_TEST(pow_configure_rejects_malformed_json) {
         LogosBlockchainModule::pow_configure(config, R"({"max_threads": "not-a-number"})").success
     );
     LOGOS_ASSERT_EQ(readFileText(config), before);
+}
+
+LOGOS_TEST(pow_configure_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LOGOS_ASSERT_TRUE(is_caller_refused(LogosBlockchainModule::pow_configure("", "{}")));
 }
 
 // A keystore as the node writes it: `public_keys` and `secret_keys` are
@@ -2990,6 +3351,7 @@ static void writeKeystore(const TempDir& dir, const char* text) {
 // One call for what the wizard needs from a config it has not started: the
 // accounts it can offer, and the pow section as it stands.
 LOGOS_TEST(read_accounts_reports_accounts_roles_and_titles) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -3013,6 +3375,7 @@ LOGOS_TEST(read_accounts_reports_accounts_roles_and_titles) {
 // Another app's module doesn't know where the running node's config is: an empty path reads
 // the one it was started with, and only while it runs.
 LOGOS_TEST(read_accounts_without_a_path_reads_the_running_nodes_config) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -3038,6 +3401,7 @@ LOGOS_TEST(read_accounts_without_a_path_reads_the_running_nodes_config) {
 // The keystore is expected to become password-protected. Titles are decoration,
 // so losing them must not fail the account list.
 LOGOS_TEST(read_accounts_survives_an_unreadable_keystore) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -3052,6 +3416,7 @@ LOGOS_TEST(read_accounts_survives_an_unreadable_keystore) {
 
 // Never reports anything from the keystore's secret half.
 LOGOS_TEST(read_accounts_never_reports_secret_keys) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -3079,6 +3444,7 @@ secret_keys:
 )";
 
 LOGOS_TEST(read_accounts_fills_in_what_a_sparse_config_leaves_to_the_keystore) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = tmpDir.filePath("user_config.yaml");
@@ -3109,6 +3475,7 @@ LOGOS_TEST(read_accounts_fills_in_what_a_sparse_config_leaves_to_the_keystore) {
 // A generated config carries a target already, which is how the step knows
 // auto-claim is on before the user touches anything.
 LOGOS_TEST(read_pow_config_reports_the_current_section) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     const std::string config = writeGeneratedConfig(tmpDir);
@@ -3132,10 +3499,22 @@ LOGOS_TEST(read_pow_config_reports_the_current_section) {
     );
 }
 
+LOGOS_TEST(read_pow_config_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LOGOS_ASSERT_TRUE(is_caller_refused(LogosBlockchainModule::read_pow_config("")));
+}
+
 LOGOS_TEST(read_accounts_fails_on_a_missing_config) {
+    CallerScope host(HOST_CALLER);
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     LOGOS_ASSERT_FALSE(
         LogosBlockchainModule().read_accounts(tmpDir.filePath("nope.yaml")).success
     );
+}
+
+LOGOS_TEST(read_accounts_refuses_no_caller) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    LOGOS_ASSERT_TRUE(is_caller_refused(module.read_accounts("")));
 }

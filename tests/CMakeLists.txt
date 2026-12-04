@@ -8,10 +8,12 @@ include(LogosTest)
 logos_test(
     NAME blockchain_module_tests
     MODULE_SOURCES
+        ../src/authorization.cpp
         ../src/logos_blockchain_module.cpp
         ../src/user_config_reader.cpp
     TEST_SOURCES
         main.cpp
+        test_authorization.cpp
         test_blockchain.cpp
         event_stubs.cpp
     MOCK_C_SOURCES
@@ -35,10 +37,12 @@ if(LIBLOGOS_BLOCKCHAIN_PATH)
     logos_test(
         NAME blockchain_module_integration_tests
         MODULE_SOURCES
-            ../src/logos_blockchain_module.cpp
+            ../src/authorization.cpp
+        ../src/logos_blockchain_module.cpp
             ../src/user_config_reader.cpp
         TEST_SOURCES
             main.cpp
+            test_authorization.cpp
             test_blockchain.cpp
             event_stubs.cpp
         EXTRA_INCLUDES
