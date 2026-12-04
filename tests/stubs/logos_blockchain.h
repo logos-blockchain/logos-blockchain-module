@@ -228,12 +228,13 @@ typedef struct {
     uint32_t unlocks_at_epoch;
 } BlendWithdrawal;
 
-// A node's estimated Blend reward for the activity epoch, based on the proofs submitted so far.
+// The activity epoch's network.
 typedef struct {
     uint64_t size;
     uint64_t proofs;
 } BlendNetwork;
 
+// A node's estimated Blend reward for the activity epoch, based on the proofs submitted so far.
 typedef struct {
     uint32_t activity_epoch;
     uint64_t pool;
