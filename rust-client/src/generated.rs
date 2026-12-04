@@ -2857,6 +2857,132 @@ impl BlockchainModuleClient {
         });
     }
 
+    pub fn pow_set_mining_settings(&self, settings_json: &str) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(settings_json)]);
+        let value = self.proxy.call_json("pow_set_mining_settings", &args)?;
+        Ok(value)
+    }
+
+    /// [`Self::pow_set_mining_settings`] with a per-call timeout: THIS call gives up after
+    /// `timeout` instead of waiting for the protocol default (20s).
+    /// The bound is threaded down to the call and stored nowhere, so
+    /// the next call through the same client — with a different
+    /// timeout, or with none — is unaffected.
+    ///
+    /// Fails with `LogosError::InvalidTimeout` if the duration cannot be
+    /// expressed on the protocol ABI (sub-millisecond, or longer than
+    /// ~24.8 days). It is refused, never clamped.
+    ///
+    /// A parallel entry point rather than a parameter on [`Self::pow_set_mining_settings`]:
+    /// Rust has neither overloading nor default arguments, so the
+    /// parameter would break every existing call site. STOPGAP — a later
+    /// breaking release folds this back into the single entry point.
+    pub fn pow_set_mining_settings_with_timeout(&self, settings_json: &str, timeout: std::time::Duration) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(settings_json)]);
+        let value = self.proxy.call_json_with_timeout("pow_set_mining_settings", &args, timeout)?;
+        Ok(value)
+    }
+
+    /// Async twin of [`Self::pow_set_mining_settings`]: fire the call and receive the typed
+    /// result in `callback` once it lands — the Rust analog of the C++
+    /// client's `pow_set_mining_settingsAsync`. The callback runs from the protocol
+    /// completion path (the module's Qt event loop), so it fires after
+    /// the current method returns, never inline.
+    pub fn pow_set_mining_settings_async<F>(&self, settings_json: &str, callback: F)
+    where
+        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
+    {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(settings_json)]);
+        self.proxy.call_json_async("pow_set_mining_settings", &args, move |result| {
+            callback(result.and_then(|value| Ok(value)));
+        });
+    }
+
+    /// [`Self::pow_set_mining_settings_async`] with a per-call timeout — the async half of
+    /// [`Self::pow_set_mining_settings_with_timeout`]. The bound applies to THIS call only;
+    /// nothing is stored on the client.
+    ///
+    /// A duration the protocol ABI cannot express (sub-millisecond, or
+    /// longer than ~24.8 days) is delivered to `callback` as
+    /// `LogosError::InvalidTimeout`, synchronously and with nothing sent,
+    /// which is how every other undispatchable async call is reported.
+    ///
+    /// STOPGAP, like its sync twin: Rust cannot overload
+    /// [`Self::pow_set_mining_settings_async`], so the bounded form needs its own name until a
+    /// breaking release makes `timeout` a parameter of the one entry point.
+    pub fn pow_set_mining_settings_async_with_timeout<F>(&self, settings_json: &str, timeout: std::time::Duration, callback: F)
+    where
+        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
+    {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(settings_json)]);
+        self.proxy.call_json_async_with_timeout("pow_set_mining_settings", &args, timeout, move |result| {
+            callback(result.and_then(|value| Ok(value)));
+        });
+    }
+
+    pub fn pow_set_auto_claim_settings(&self, settings_json: &str) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(settings_json)]);
+        let value = self.proxy.call_json("pow_set_auto_claim_settings", &args)?;
+        Ok(value)
+    }
+
+    /// [`Self::pow_set_auto_claim_settings`] with a per-call timeout: THIS call gives up after
+    /// `timeout` instead of waiting for the protocol default (20s).
+    /// The bound is threaded down to the call and stored nowhere, so
+    /// the next call through the same client — with a different
+    /// timeout, or with none — is unaffected.
+    ///
+    /// Fails with `LogosError::InvalidTimeout` if the duration cannot be
+    /// expressed on the protocol ABI (sub-millisecond, or longer than
+    /// ~24.8 days). It is refused, never clamped.
+    ///
+    /// A parallel entry point rather than a parameter on [`Self::pow_set_auto_claim_settings`]:
+    /// Rust has neither overloading nor default arguments, so the
+    /// parameter would break every existing call site. STOPGAP — a later
+    /// breaking release folds this back into the single entry point.
+    pub fn pow_set_auto_claim_settings_with_timeout(&self, settings_json: &str, timeout: std::time::Duration) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(settings_json)]);
+        let value = self.proxy.call_json_with_timeout("pow_set_auto_claim_settings", &args, timeout)?;
+        Ok(value)
+    }
+
+    /// Async twin of [`Self::pow_set_auto_claim_settings`]: fire the call and receive the typed
+    /// result in `callback` once it lands — the Rust analog of the C++
+    /// client's `pow_set_auto_claim_settingsAsync`. The callback runs from the protocol
+    /// completion path (the module's Qt event loop), so it fires after
+    /// the current method returns, never inline.
+    pub fn pow_set_auto_claim_settings_async<F>(&self, settings_json: &str, callback: F)
+    where
+        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
+    {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(settings_json)]);
+        self.proxy.call_json_async("pow_set_auto_claim_settings", &args, move |result| {
+            callback(result.and_then(|value| Ok(value)));
+        });
+    }
+
+    /// [`Self::pow_set_auto_claim_settings_async`] with a per-call timeout — the async half of
+    /// [`Self::pow_set_auto_claim_settings_with_timeout`]. The bound applies to THIS call only;
+    /// nothing is stored on the client.
+    ///
+    /// A duration the protocol ABI cannot express (sub-millisecond, or
+    /// longer than ~24.8 days) is delivered to `callback` as
+    /// `LogosError::InvalidTimeout`, synchronously and with nothing sent,
+    /// which is how every other undispatchable async call is reported.
+    ///
+    /// STOPGAP, like its sync twin: Rust cannot overload
+    /// [`Self::pow_set_auto_claim_settings_async`], so the bounded form needs its own name until a
+    /// breaking release makes `timeout` a parameter of the one entry point.
+    pub fn pow_set_auto_claim_settings_async_with_timeout<F>(&self, settings_json: &str, timeout: std::time::Duration, callback: F)
+    where
+        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
+    {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(settings_json)]);
+        self.proxy.call_json_async_with_timeout("pow_set_auto_claim_settings", &args, timeout, move |result| {
+            callback(result.and_then(|value| Ok(value)));
+        });
+    }
+
     pub fn pow_configure(&self, config_path: &str, config_json: &str) -> Result<serde_json::Value, LogosError> {
         let args = serde_json::Value::Array(vec![serde_json::Value::from(config_path), serde_json::Value::from(config_json)]);
         let value = self.proxy.call_json("pow_configure", &args)?;
