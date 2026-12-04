@@ -37,6 +37,7 @@ enum Code : int {
     kRuntimeError = 7,
     kDynError = 8,
     kInitializationError = 9,
+    kConfigurationError = 11,
     kValidationError = 12,
 };
 
@@ -244,6 +245,9 @@ public:
 
     void powSetMining(bool on);
     void powSetAutoClaim(bool on);
+    void powSetMiningSettings(uint32_t maxTicketsPerBlock);
+    void powSetAutoClaimSettings(std::vector<NodeConfig::Target> targets, uint64_t tick, bool tickInSlots,
+                                 Error& err);
     PowStatusView powStatus(Error& err);
     std::vector<uint64_t> powClaimable(Error& err);
     Bytes32 powClaim(const Bytes32* address, Error& err);
