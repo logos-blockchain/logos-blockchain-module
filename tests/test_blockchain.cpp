@@ -1750,15 +1750,15 @@ LOGOS_TEST(blend_rewards_returns_estimate) {
     StdLogosResult result = module->blend_rewards();
     LOGOS_ASSERT_TRUE(result.success);
     std::string json = result.value.get<std::string>();
-    std::string reward_key;
-    for (int i = 0; i < 32; ++i) reward_key += "cc";
-    LOGOS_ASSERT_TRUE(contains(json, "\"reward_key\":\"" + reward_key + "\""));
+    std::string zk_id;
+    for (int i = 0; i < 32; ++i) zk_id += "cc";
+    LOGOS_ASSERT_TRUE(contains(json, "\"zk_id\":\"" + zk_id + "\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"activity_epoch\":4"));
-    LOGOS_ASSERT_TRUE(contains(json, "\"pool_so_far\":\"1500\""));
-    LOGOS_ASSERT_TRUE(contains(json, "\"network_size\":5"));
-    LOGOS_ASSERT_TRUE(contains(json, "\"proofs_submitted\":4"));
-    LOGOS_ASSERT_TRUE(contains(json, "\"my_proof_submitted\":true"));
-    LOGOS_ASSERT_TRUE(contains(json, "\"premium\":true"));
+    LOGOS_ASSERT_TRUE(contains(json, "\"pool\":\"1500\""));
+    LOGOS_ASSERT_TRUE(contains(json, "\"network\":{\"size\":5,\"proofs\":4}"));
+    LOGOS_ASSERT_TRUE(contains(json, "\"in_activity_epoch\":true"));
+    LOGOS_ASSERT_TRUE(contains(json, "\"did_submit_proof\":true"));
+    LOGOS_ASSERT_TRUE(contains(json, "\"is_premium\":true"));
     LOGOS_ASSERT_TRUE(contains(json, "\"estimated_reward\":\"600\""));
     delete module;
 }

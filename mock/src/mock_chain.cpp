@@ -2011,7 +2011,7 @@ BlendRewardsView Node::blendRewards(Error& err) {
         return {};
     }
     BlendRewardsView v;
-    v.rewardKey = m_declaration->zkId;
+    v.zkId = m_declaration->zkId;
     const uint32_t epoch = epochOf(m_chain[m_tip]);
     if (epoch == 0)
         return v;
@@ -2023,7 +2023,8 @@ BlendRewardsView Node::blendRewards(Error& err) {
     BlendRewardsView::Estimate e;
     e.activityEpoch = activity;
     e.pool = epochBlendIncome(activity);
-    e.networkSize = m_params.genesisProviders.size() + (memberOf(activity) ? 1 : 0);
+    e.inActivityEpoch = memberOf(activity);
+    e.networkSize = m_params.genesisProviders.size() + (e.inActivityEpoch ? 1 : 0);
     e.didSubmitProof = m_activityAccepted.count(activity) > 0;
     if (e.didSubmitProof)
         ++proofs;

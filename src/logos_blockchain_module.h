@@ -198,8 +198,8 @@ public:
     [[nodiscard]] StdLogosResult blend_withdraw() const;
     // The node's estimated Blend reward for the epoch being paid out, based on the proofs submitted so far.
     // Fails if the node is not online or has no declaration in the ledger. Returns JSON:
-    //   { reward_key, estimate: null | { activity_epoch, pool_so_far, network_size, proofs_submitted,
-    //                                    my_proof_submitted, premium, estimated_reward } }
+    //   { zk_id, estimate: null | { activity_epoch, pool, network: { size, proofs }, in_activity_epoch,
+    //                               did_submit_proof, is_premium, estimated_reward } }
     [[nodiscard]] StdLogosResult blend_rewards() const;
 
     // Chain

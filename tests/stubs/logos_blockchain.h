@@ -230,12 +230,17 @@ typedef struct {
 
 // A node's estimated Blend reward for the activity epoch, based on the proofs submitted so far.
 typedef struct {
+    uint64_t size;
+    uint64_t proofs;
+} BlendNetwork;
+
+typedef struct {
     uint32_t activity_epoch;
-    uint64_t pool_so_far;
-    uint64_t network_size;
-    uint64_t proofs_submitted;
-    bool my_proof_submitted;
-    bool premium;
+    uint64_t pool;
+    BlendNetwork network;
+    bool in_activity_epoch;
+    bool did_submit_proof;
+    bool is_premium;
     uint64_t estimated_reward;
 } BlendRewardEstimate;
 
@@ -246,7 +251,7 @@ typedef struct {
 
 // A node's Blend rewards: the key they are minted to and the estimate, absent while no epoch is paid out.
 typedef struct {
-    uint8_t reward_key[32];
+    uint8_t zk_id[32];
     FfiOption_BlendRewardEstimate estimate;
 } BlendRewards;
 

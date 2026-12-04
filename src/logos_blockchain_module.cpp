@@ -551,16 +551,16 @@ namespace {
             // Values are u64; serialized as strings to avoid JSON number precision loss.
             estimate = {
                 {"activity_epoch", value.activity_epoch},
-                {"pool_so_far", std::to_string(value.pool_so_far)},
-                {"network_size", value.network_size},
-                {"proofs_submitted", value.proofs_submitted},
-                {"my_proof_submitted", value.my_proof_submitted},
-                {"premium", value.premium},
+                {"pool", std::to_string(value.pool)},
+                {"network", {{"size", value.network.size}, {"proofs", value.network.proofs}}},
+                {"in_activity_epoch", value.in_activity_epoch},
+                {"did_submit_proof", value.did_submit_proof},
+                {"is_premium", value.is_premium},
                 {"estimated_reward", std::to_string(value.estimated_reward)},
             };
         }
         return {
-            {"reward_key", bytes_to_hex(rewards.reward_key, ADDRESS_BYTES)},
+            {"zk_id", bytes_to_hex(rewards.zk_id, ADDRESS_BYTES)},
             {"estimate", std::move(estimate)},
         };
     }

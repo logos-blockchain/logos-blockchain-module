@@ -197,12 +197,13 @@ struct BlendWithdrawalView {
 };
 
 struct BlendRewardsView {
-    Bytes32 rewardKey{};
+    Bytes32 zkId{};
     struct Estimate {
         uint32_t activityEpoch = 0;
         uint64_t pool = 0;
         uint64_t networkSize = 0;
         uint64_t proofs = 0;
+        bool inActivityEpoch = false;
         bool didSubmitProof = false;
         bool isPremium = false;
         uint64_t estimatedReward = 0;

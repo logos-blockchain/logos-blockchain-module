@@ -384,15 +384,15 @@ FfiBlendRewardsResult blend_rewards(const LogosBlockchainNode* node) {
         r.error = status(err);
         return r;
     }
-    std::memcpy(r.value.reward_key, v.rewardKey.data(), 32);
+    std::memcpy(r.value.zk_id, v.zkId.data(), 32);
     if (v.estimate) {
         r.value.estimate.is_some = true;
         r.value.estimate.value.activity_epoch = v.estimate->activityEpoch;
-        r.value.estimate.value.pool_so_far = v.estimate->pool;
-        r.value.estimate.value.network_size = v.estimate->networkSize;
-        r.value.estimate.value.proofs_submitted = v.estimate->proofs;
-        r.value.estimate.value.my_proof_submitted = v.estimate->didSubmitProof;
-        r.value.estimate.value.premium = v.estimate->isPremium;
+        r.value.estimate.value.pool = v.estimate->pool;
+        r.value.estimate.value.network = {v.estimate->networkSize, v.estimate->proofs};
+        r.value.estimate.value.in_activity_epoch = v.estimate->inActivityEpoch;
+        r.value.estimate.value.did_submit_proof = v.estimate->didSubmitProof;
+        r.value.estimate.value.is_premium = v.estimate->isPremium;
         r.value.estimate.value.estimated_reward = v.estimate->estimatedReward;
     }
     r.error = ok();
