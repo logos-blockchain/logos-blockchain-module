@@ -399,6 +399,60 @@ FfiBlendRewardsResult blend_rewards(const LogosBlockchainNode* node) {
     return r;
 }
 
+FfiBlendStatusResult blend_status(const LogosBlockchainNode* node) {
+    NODE_OR_RETURN(FfiBlendStatusResult)
+    Error err;
+    const lbmock::BlendStatusView v = n->blendStatus(err);
+    FfiBlendStatusResult r{};
+    if (err) {
+        r.error = status(err);
+        return r;
+    }
+    SdpBlendStatus& sdp = r.value.sdp;
+    sdp.declaration_state = static_cast<DeclarationState>(v.declarationState);
+    sdp.current_epoch = v.currentEpoch;
+    if (v.declaration) {
+        DeclarationStatus& d = sdp.declaration.value;
+        sdp.declaration.is_some = true;
+        std::memcpy(d.id._0, v.declaration->id.data(), 32);
+        std::memcpy(d.declaration.provider_id, v.declaration->providerId.data(), 32);
+        std::memcpy(d.declaration.locked_note_id, v.declaration->noteId.data(), 32);
+        if (!v.declaration->locator.empty()) {
+            d.declaration.locators.locators = new char*[1]{strdup(v.declaration->locator.c_str())};
+            d.declaration.locators.len = 1;
+        }
+        std::memcpy(d.declaration.zk_id, v.declaration->zkId.data(), 32);
+        d.declaration.created_epoch = v.declaration->created;
+        if (v.declaration->withdrawAt)
+            d.declaration.withdraw_at = {true, *v.declaration->withdrawAt};
+        d.first_epoch_in_snapshot = v.declaration->firstEpochInSnapshot;
+    }
+    if (v.activity) {
+        ActivityStatus& a = sdp.activity.value;
+        sdp.activity.is_some = true;
+        if (v.activity->activityEpoch)
+            a.activity_epoch = {true, *v.activity->activityEpoch};
+        a.proof_state.kind = static_cast<ProofStateKind>(v.activity->proofState);
+        if (v.activity->proofReason)
+            a.proof_state.reason = {true, static_cast<ProofReason>(*v.activity->proofReason)};
+        a.last_active_epoch = v.activity->lastActiveEpoch;
+    }
+    if (v.core)
+        r.value.core = {true, {{v.core->totalPeers, v.core->healthyPeers}, v.core->tokensCollected}};
+    r.error = ok();
+    return r;
+}
+
+OperationStatus free_blend_status(BlendStatus s) {
+    if (s.sdp.declaration.is_some) {
+        Locators& locators = s.sdp.declaration.value.declaration.locators;
+        for (size_t i = 0; i < locators.len; ++i)
+            std::free(locators.locators[i]);
+        delete[] locators.locators;
+    }
+    return ok();
+}
+
 FfiStatusResult_DeclarationId blend_join_as_core_node(const LogosBlockchainNode* node, const char* locator,
                                                        const uint8_t* service_note_id) {
     NODE_OR_RETURN(FfiStatusResult_DeclarationId)

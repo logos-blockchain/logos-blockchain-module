@@ -201,6 +201,19 @@ public:
     //   { zk_id, estimate: null | { activity_epoch, pool, network: { size, proofs }, in_activity_epoch,
     //                               did_submit_proof, is_premium, estimated_reward } }
     [[nodiscard]] StdLogosResult blend_rewards() const;
+    // The node's Blend status: core or edge, its declaration and its activity proof for the activity epoch.
+    // Fails if the node is not online. Returns JSON:
+    //   { sdp: { declaration_state, current_epoch,
+    //            declaration: null | { id, first_epoch_in_snapshot,
+    //                                  declaration: { provider_id, locked_note_id, locators, zk_id, created_epoch,
+    //                                                 withdraw_at } },
+    //            activity: null | { activity_epoch, proof_state: { kind, reason }, last_active_epoch, last_fee } },
+    //     core: null | { epoch_peers: { total, healthy }, tokens_collected_in_current_epoch } }
+    // declaration_state: "not_declared" | "pending" | "activating" | "active" | "inactive" | "withdrawn"
+    // proof_state.kind: "pending" | "accepted" | "failed" | "not_required"
+    // proof_state.reason: null | "no_proof" | "declaration_not_found" | "funding_failed" | "transaction_build_failed"
+    //                     | "mempool_rejected" | "first_epoch" | "network_below_minimum" | "not_in_activity_epoch"
+    [[nodiscard]] StdLogosResult blend_status() const;
 
     // Chain
     // Chain ID of the deployment the running node was started with. Fixed for the node's lifetime.

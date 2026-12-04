@@ -211,6 +211,49 @@ struct BlendRewardsView {
     std::optional<Estimate> estimate;
 };
 
+// Same order as the C header's DeclarationState, ProofStateKind and ProofReason.
+enum class DeclarationState { NotDeclared, Pending, Activating, Active, Inactive, Withdrawn };
+enum class ProofStateKind { Pending, Accepted, Failed, NotRequired };
+enum class ProofReason {
+    NoProof,
+    DeclarationNotFound,
+    FundingFailed,
+    TransactionBuildFailed,
+    MempoolRejected,
+    FirstEpoch,
+    NetworkBelowMinimum,
+    NotInActivityEpoch,
+};
+
+struct BlendStatusView {
+    DeclarationState declarationState = DeclarationState::NotDeclared;
+    uint32_t currentEpoch = 0;
+    struct Declaration {
+        Bytes32 id{};
+        Bytes32 providerId{};
+        Bytes32 zkId{};
+        Bytes32 noteId{};
+        std::string locator;
+        uint32_t created = 0;
+        uint32_t firstEpochInSnapshot = 0;
+        std::optional<uint32_t> withdrawAt;
+    };
+    std::optional<Declaration> declaration;
+    struct Activity {
+        std::optional<uint32_t> activityEpoch;
+        ProofStateKind proofState = ProofStateKind::Pending;
+        std::optional<ProofReason> proofReason;
+        uint32_t lastActiveEpoch = 0;
+    };
+    std::optional<Activity> activity;
+    struct Core {
+        size_t totalPeers = 0;
+        size_t healthyPeers = 0;
+        size_t tokensCollected = 0;
+    };
+    std::optional<Core> core;
+};
+
 struct CryptarchiaView {
     Bytes32 lib{};
     uint64_t libSlot = 0;
@@ -275,6 +318,7 @@ public:
     Bytes32 blendJoin(const std::string& locator, std::optional<Bytes32> requestedNoteId, Error& err);
     BlendWithdrawalView blendWithdraw(Error& err);
     BlendRewardsView blendRewards(Error& err);
+    BlendStatusView blendStatus(Error& err);
 
     void powSetMining(bool on);
     void powSetAutoClaim(bool on);
