@@ -904,6 +904,69 @@ impl BlockchainModuleClient {
         });
     }
 
+    pub fn get_deployment_info(&self, config_path: &str, deployment: &str) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(config_path), serde_json::Value::from(deployment)]);
+        let value = self.proxy.call_json("get_deployment_info", &args)?;
+        Ok(value)
+    }
+
+    /// [`Self::get_deployment_info`] with a per-call timeout: THIS call gives up after
+    /// `timeout` instead of waiting for the protocol default (20s).
+    /// The bound is threaded down to the call and stored nowhere, so
+    /// the next call through the same client — with a different
+    /// timeout, or with none — is unaffected.
+    ///
+    /// Fails with `LogosError::InvalidTimeout` if the duration cannot be
+    /// expressed on the protocol ABI (sub-millisecond, or longer than
+    /// ~24.8 days). It is refused, never clamped.
+    ///
+    /// A parallel entry point rather than a parameter on [`Self::get_deployment_info`]:
+    /// Rust has neither overloading nor default arguments, so the
+    /// parameter would break every existing call site. STOPGAP — a later
+    /// breaking release folds this back into the single entry point.
+    pub fn get_deployment_info_with_timeout(&self, config_path: &str, deployment: &str, timeout: std::time::Duration) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(config_path), serde_json::Value::from(deployment)]);
+        let value = self.proxy.call_json_with_timeout("get_deployment_info", &args, timeout)?;
+        Ok(value)
+    }
+
+    /// Async twin of [`Self::get_deployment_info`]: fire the call and receive the typed
+    /// result in `callback` once it lands — the Rust analog of the C++
+    /// client's `get_deployment_infoAsync`. The callback runs from the protocol
+    /// completion path (the module's Qt event loop), so it fires after
+    /// the current method returns, never inline.
+    pub fn get_deployment_info_async<F>(&self, config_path: &str, deployment: &str, callback: F)
+    where
+        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
+    {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(config_path), serde_json::Value::from(deployment)]);
+        self.proxy.call_json_async("get_deployment_info", &args, move |result| {
+            callback(result.and_then(|value| Ok(value)));
+        });
+    }
+
+    /// [`Self::get_deployment_info_async`] with a per-call timeout — the async half of
+    /// [`Self::get_deployment_info_with_timeout`]. The bound applies to THIS call only;
+    /// nothing is stored on the client.
+    ///
+    /// A duration the protocol ABI cannot express (sub-millisecond, or
+    /// longer than ~24.8 days) is delivered to `callback` as
+    /// `LogosError::InvalidTimeout`, synchronously and with nothing sent,
+    /// which is how every other undispatchable async call is reported.
+    ///
+    /// STOPGAP, like its sync twin: Rust cannot overload
+    /// [`Self::get_deployment_info_async`], so the bounded form needs its own name until a
+    /// breaking release makes `timeout` a parameter of the one entry point.
+    pub fn get_deployment_info_async_with_timeout<F>(&self, config_path: &str, deployment: &str, timeout: std::time::Duration, callback: F)
+    where
+        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
+    {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(config_path), serde_json::Value::from(deployment)]);
+        self.proxy.call_json_async_with_timeout("get_deployment_info", &args, timeout, move |result| {
+            callback(result.and_then(|value| Ok(value)));
+        });
+    }
+
     pub fn wallet_get_balance(&self, address_hex: &str) -> Result<serde_json::Value, LogosError> {
         let args = serde_json::Value::Array(vec![serde_json::Value::from(address_hex)]);
         let value = self.proxy.call_json("wallet_get_balance", &args)?;
