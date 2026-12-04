@@ -35,11 +35,11 @@ node rev in `flake.lock`); the `get_*` methods from `generated.rs` return the ra
 
 ```bash
 nix build .#rust-client-example-lgx --out-link example-lgx
-lgpm --modules-dir ./modules install --dir ./example-lgx
-logoscore daemon --modules-dir ./modules --persistence-path ./data
-logoscore load-module blockchain_client_example        # loads blockchain_module too
-logoscore call blockchain_module start <user_config.yaml> ""
-logoscore call blockchain_client_example last_height
+logosctl daemon start --detach
+logosctl install --dir ./example-lgx -y
+logosctl module load blockchain_client_example        # loads blockchain_module too
+logosctl call blockchain_module start <user_config.yaml> "" --timeout 120000
+logosctl call blockchain_client_example last_height
 ```
 
 Without nix: `cargo build --release --manifest-path example-module/rust-lib/Cargo.toml` (needs a C/C++
