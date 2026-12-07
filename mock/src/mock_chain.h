@@ -212,7 +212,7 @@ struct BlendRewardsView {
 };
 
 // Same order as the C header's DeclarationState, ProofStateKind and ProofReason.
-enum class DeclarationState { NotDeclared, Pending, Activating, Active, Inactive, Withdrawn };
+enum class DeclarationState { NotDeclared, Activating, Active, Inactive, Withdrawn };
 enum class ProofStateKind { Pending, Accepted, Failed, NotRequired };
 enum class ProofReason {
     NoProof,
@@ -285,6 +285,7 @@ public:
 
     void shutdown();
     std::string chainId() const { return m_params.chainId; }
+    std::string forkDigest() const;
 
     Error subscribe(Stream stream, Callback cb);
 

@@ -576,6 +576,9 @@ bool Node::networkHasBlock(uint64_t slot) const {
 
 Bytes32 Node::blockId(uint64_t slot) const { return bytes(m_params.seed, 2, slot); }
 
+// The mock has a single era, so the digest never changes.
+std::string Node::forkDigest() const { return hex(bytes(m_params.seed, 40, 0)); }
+
 size_t Node::indexOfSlot(uint64_t slot) const {
     auto it = std::lower_bound(m_chain.begin(), m_chain.end(), slot);
     return static_cast<size_t>(it - m_chain.begin());
@@ -2061,14 +2064,14 @@ BlendStatusView Node::blendStatus(Error& err) {
     }
 
     if (!m_declaration) {
-        v.declarationState = m_cfg.sdpDeclarationId ? DeclarationState::Pending : DeclarationState::NotDeclared;
+        v.declarationState = DeclarationState::NotDeclared;
         return v;
     }
     const Declaration& d = *m_declaration;
     const uint32_t firstEpochInSnapshot = d.created + 2;
     v.declaration = BlendStatusView::Declaration{d.id,      d.providerId,         d.zkId,      d.noteId,
                                                  d.locator, d.created, firstEpochInSnapshot, d.withdrawAt};
-    if (d.withdrawalPosted)
+    if (d.withdrawAt)
         v.declarationState = DeclarationState::Withdrawn;
     else if (epoch < firstEpochInSnapshot)
         v.declarationState = DeclarationState::Activating;

@@ -16,6 +16,7 @@
 #include <map>
 #include <functional>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -28,12 +29,9 @@ LogosBlockchainModule* LogosBlockchainModule::s_instance = nullptr;
 namespace operation_status {
     // Takes the Rust-allocated message out of an OperationStatus and frees it.
     std::string take_message(OperationStatus& status) {
-        std::string message;
-        if (status.message) {
-            message = status.message;
-            (void)free_cstring(status.message);
-            status.message = nullptr;
-        }
+        std::string message = status.message ? status.message : "";
+        free_operation_status(status);
+        status.message = nullptr;
         return message;
     }
 } // namespace operation_status
@@ -568,7 +566,6 @@ namespace {
     json declaration_state_name(const DeclarationState state) {
         switch (state) {
             case DeclarationState_NotDeclared: return "not_declared";
-            case DeclarationState_Pending: return "pending";
             case DeclarationState_Activating: return "activating";
             case DeclarationState_Active: return "active";
             case DeclarationState_Inactive: return "inactive";
@@ -1362,7 +1359,10 @@ StdLogosResult LogosBlockchainModule::get_deployment_info(
 
 // Wallet
 
-StdLogosResult LogosBlockchainModule::wallet_get_balance(const std::string& address_hex) const {
+StdLogosResult LogosBlockchainModule::wallet_get_balance(
+    const std::string& address_hex,
+    const std::optional<std::string>& optional_tip_hex
+) const {
     fprintf(stderr, "wallet_get_balance: address_hex=%s\n", address_hex.c_str());
     if (!node) {
         return result::err("The node is not running.");
@@ -1373,7 +1373,17 @@ StdLogosResult LogosBlockchainModule::wallet_get_balance(const std::string& addr
         return result::err("Address must be 64 hex characters (32 bytes).");
     }
 
-    auto [value, error] = get_balance(node, bytes.data(), nullptr);
+    std::vector<uint8_t> tip_bytes;
+    const HeaderId* optional_tip = nullptr;
+    if (optional_tip_hex && !optional_tip_hex->empty()) {
+        tip_bytes = parse_address_hex(*optional_tip_hex);
+        if (tip_bytes.empty() || static_cast<int>(tip_bytes.size()) != ADDRESS_BYTES) {
+            return result::err("Invalid optional tip (64 hex characters or empty).");
+        }
+        optional_tip = reinterpret_cast<const HeaderId*>(tip_bytes.data());
+    }
+
+    auto [value, error] = get_balance(node, bytes.data(), optional_tip);
     if (!is_ok(&error)) {
         return result::err(operation_status::take_message(error));
     }
@@ -1766,12 +1776,24 @@ StdLogosResult LogosBlockchainModule::get_channel_state(const std::string& chann
     return result::ok(std::move(out));
 }
 
-StdLogosResult LogosBlockchainModule::wallet_get_claimable_vouchers() const {
+StdLogosResult LogosBlockchainModule::wallet_get_claimable_vouchers(
+    const std::optional<std::string>& optional_tip_hex
+) const {
     if (!node) {
         return result::err("The node is not running.");
     }
 
-    auto [value, error] = get_claimable_vouchers(node, nullptr);
+    std::vector<uint8_t> tip_bytes;
+    const HeaderId* optional_tip = nullptr;
+    if (optional_tip_hex && !optional_tip_hex->empty()) {
+        tip_bytes = parse_address_hex(*optional_tip_hex);
+        if (tip_bytes.empty() || static_cast<int>(tip_bytes.size()) != ADDRESS_BYTES) {
+            return result::err("Invalid optional tip (64 hex characters or empty).");
+        }
+        optional_tip = reinterpret_cast<const HeaderId*>(tip_bytes.data());
+    }
+
+    auto [value, error] = get_claimable_vouchers(node, optional_tip);
     if (!is_ok(&error)) {
         return result::err(operation_status::take_message(error));
     }
@@ -1956,6 +1978,24 @@ StdLogosResult LogosBlockchainModule::get_chain_id() const {
     OperationStatus free_status = free_cstring(value);
     if (!is_ok(&free_status)) {
         fprintf(stderr, "Failed to free chain ID string: %s\n", operation_status::take_message(free_status).c_str());
+    }
+    return result::ok(std::move(out));
+}
+
+StdLogosResult LogosBlockchainModule::get_fork_digest() const {
+    if (!node) {
+        return result::err("The node is not running.");
+    }
+
+    auto [value, error] = ::get_fork_digest(node);
+    if (!is_ok(&error)) {
+        return result::err(operation_status::take_message(error));
+    }
+
+    std::string out(value);
+    OperationStatus free_status = free_cstring(value);
+    if (!is_ok(&free_status)) {
+        fprintf(stderr, "Failed to free fork digest string: %s\n", operation_status::take_message(free_status).c_str());
     }
     return result::ok(std::move(out));
 }

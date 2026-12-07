@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -103,7 +104,11 @@ public:
     );
 
     // Wallet
-    [[nodiscard]] StdLogosResult wallet_get_balance(const std::string& address_hex) const;
+    // optional_tip_hex may be omitted to query at the current tip.
+    [[nodiscard]] StdLogosResult wallet_get_balance(
+        const std::string& address_hex,
+        const std::optional<std::string>& optional_tip_hex
+    ) const;
     [[nodiscard]] StdLogosResult wallet_transfer_funds(
         const std::string& change_public_key,
         const std::vector<std::string>& sender_addresses,
@@ -136,7 +141,10 @@ public:
     // evenly across all unclaimed vouchers, so it moves as other leaders
     // claim); total_claimable is reward_amount times the number of vouchers.
     // Both are snapshots at tip, not a guarantee of what a claim settles for.
-    [[nodiscard]] StdLogosResult wallet_get_claimable_vouchers() const;
+    // optional_tip_hex may be omitted to query at the current tip.
+    [[nodiscard]] StdLogosResult wallet_get_claimable_vouchers(
+        const std::optional<std::string>& optional_tip_hex
+    ) const;
     // Funds an unsigned transaction: request_json is passed through to the
     // node's wallet fund endpoint (same JSON schema as the HTTP `/wallet/fund`
     // request body); returns the funded transaction as JSON.
@@ -209,7 +217,7 @@ public:
     //                                                 withdraw_at } },
     //            activity: null | { activity_epoch, proof_state: { kind, reason }, last_active_epoch, last_fee } },
     //     core: null | { epoch_peers: { total, healthy }, tokens_collected_in_current_epoch } }
-    // declaration_state: "not_declared" | "pending" | "activating" | "active" | "inactive" | "withdrawn"
+    // declaration_state: "not_declared" | "activating" | "active" | "inactive" | "withdrawn"
     // proof_state.kind: "pending" | "accepted" | "failed" | "not_required"
     // proof_state.reason: null | "no_proof" | "declaration_not_found" | "funding_failed" | "transaction_build_failed"
     //                     | "mempool_rejected" | "first_epoch" | "network_below_minimum" | "not_in_activity_epoch"
@@ -218,6 +226,9 @@ public:
     // Chain
     // Chain ID of the deployment the running node was started with. Fixed for the node's lifetime.
     [[nodiscard]] StdLogosResult get_chain_id() const;
+    // Fork digest a transaction signed now must carry, as hex. It changes when an era starts, so fetch it right before
+    // signing.
+    [[nodiscard]] StdLogosResult get_fork_digest() const;
 
     // Metrics
     // The running node's metrics as an OpenMetrics text document.

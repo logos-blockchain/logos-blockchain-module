@@ -19,13 +19,13 @@ module blockchain_module {
   method remove_key(keystore_path: tstr, key_title: tstr) -> result
   method get_peer_id(config_path: tstr) -> result
   method get_deployment_info(config_path: tstr, deployment: tstr) -> result
-  method wallet_get_balance(address_hex: tstr) -> result
+  method wallet_get_balance(address_hex: tstr, optional_tip_hex: ? tstr) -> result
   method wallet_transfer_funds(change_public_key: tstr, sender_addresses: [tstr], recipient_address: tstr, amount: tstr, optional_tip_hex: tstr) -> result
   method wallet_get_known_addresses() -> result
   method wallet_get_notes(wallet_address_hex: tstr, optional_tip_hex: tstr) -> result
   method wallet_get_leader_aged_notes(optional_tip_hex: tstr) -> result
   method leader_claim() -> result
-  method wallet_get_claimable_vouchers() -> result
+  method wallet_get_claimable_vouchers(optional_tip_hex: ? tstr) -> result
   method wallet_fund_tx(request_json: tstr) -> result
   method submit_signed_transaction(signed_tx_json: tstr) -> result
   method channel_deposit(channel_id_hex: tstr, funding_public_key_hex: tstr, amount: tstr, metadata_hex: tstr, optional_tip_hex: tstr) -> result
@@ -38,6 +38,7 @@ module blockchain_module {
   method blend_rewards() -> result
   method blend_status() -> result
   method get_chain_id() -> result
+  method get_fork_digest() -> result
   method collectOpenMetricsText() -> tstr
   method get_build_version_info() -> result
   method get_network_info() -> result

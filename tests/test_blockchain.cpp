@@ -391,7 +391,7 @@ LOGOS_TEST(stop_without_node_returns_1) {
 LOGOS_TEST(wallet_get_balance_without_node_returns_error) {
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
-    StdLogosResult result = module.wallet_get_balance(VALID_HEX);
+    StdLogosResult result = module.wallet_get_balance(VALID_HEX, std::nullopt);
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "not running"));
 }
@@ -507,6 +507,14 @@ LOGOS_TEST(get_chain_id_without_node_returns_error) {
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
     StdLogosResult result = module.get_chain_id();
+    LOGOS_ASSERT_FALSE(result.success);
+    LOGOS_ASSERT_TRUE(contains(result.error, "not running"));
+}
+
+LOGOS_TEST(get_fork_digest_without_node_returns_error) {
+    auto t = LogosTestContext("blockchain_module");
+    LogosBlockchainModule module;
+    StdLogosResult result = module.get_fork_digest();
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "not running"));
 }
@@ -734,7 +742,7 @@ LOGOS_TEST(wallet_get_balance_rejects_short_hex) {
     auto* module = createStartedModule(t, tmpDir);
     LOGOS_ASSERT_TRUE(module != nullptr);
 
-    StdLogosResult result = module->wallet_get_balance("abcd");
+    StdLogosResult result = module->wallet_get_balance("abcd", std::nullopt);
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "64 hex"));
     delete module;
@@ -746,7 +754,7 @@ LOGOS_TEST(wallet_get_balance_rejects_long_hex) {
     auto* module = createStartedModule(t, tmpDir);
     LOGOS_ASSERT_TRUE(module != nullptr);
 
-    StdLogosResult result = module->wallet_get_balance(std::string(66, 'a'));
+    StdLogosResult result = module->wallet_get_balance(std::string(66, 'a'), std::nullopt);
     LOGOS_ASSERT_FALSE(result.success);
     delete module;
 }
@@ -758,7 +766,7 @@ LOGOS_TEST(wallet_get_balance_rejects_invalid_chars) {
     LOGOS_ASSERT_TRUE(module != nullptr);
 
     std::string hex = std::string(62, 'a') + "zz";
-    StdLogosResult result = module->wallet_get_balance(hex);
+    StdLogosResult result = module->wallet_get_balance(hex, std::nullopt);
     LOGOS_ASSERT_FALSE(result.success);
     delete module;
 }
@@ -926,7 +934,7 @@ LOGOS_TEST(wallet_get_balance_accepts_0x_prefix) {
     t.mockCFunction("get_balance_value").returns(42);
     t.mockCFunction("get_balance_error").returns(0);
 
-    StdLogosResult result = module->wallet_get_balance(VALID_HEX_WITH_PREFIX);
+    StdLogosResult result = module->wallet_get_balance(VALID_HEX_WITH_PREFIX, std::nullopt);
     LOGOS_ASSERT_TRUE(result.success);
     LOGOS_ASSERT_EQ(result.value.get<std::string>(), std::string("42"));
     delete module;
@@ -947,7 +955,7 @@ LOGOS_TEST(wallet_get_balance_returns_balance_string) {
     t.mockCFunction("get_balance_value").returns(1000);
     t.mockCFunction("get_balance_error").returns(0);
 
-    StdLogosResult result = module->wallet_get_balance(VALID_HEX);
+    StdLogosResult result = module->wallet_get_balance(VALID_HEX, std::nullopt);
     LOGOS_ASSERT_TRUE(result.success);
     LOGOS_ASSERT_EQ(result.value.get<std::string>(), std::string("1000"));
     LOGOS_ASSERT(t.cFunctionCalled("get_balance"));
@@ -962,8 +970,42 @@ LOGOS_TEST(wallet_get_balance_returns_error_on_ffi_failure) {
 
     t.mockCFunction("get_balance_error").returns(1);
 
-    StdLogosResult result = module->wallet_get_balance(VALID_HEX);
+    StdLogosResult result = module->wallet_get_balance(VALID_HEX, std::nullopt);
     LOGOS_ASSERT_FALSE(result.success);
+    delete module;
+}
+
+// The mock records the tip handed to the FFI (see mock_logos_blockchain.cpp).
+extern std::string g_lastOptionalTip;
+
+LOGOS_TEST(wallet_get_balance_forwards_tip) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    t.mockCFunction("get_balance_error").returns(0);
+
+    LOGOS_ASSERT_TRUE(module->wallet_get_balance(VALID_HEX, std::nullopt).success);
+    LOGOS_ASSERT_EQ(g_lastOptionalTip, std::string("<null>"));
+
+    LOGOS_ASSERT_TRUE(module->wallet_get_balance(VALID_HEX, "").success);
+    LOGOS_ASSERT_EQ(g_lastOptionalTip, std::string("<null>"));
+
+    LOGOS_ASSERT_TRUE(module->wallet_get_balance(VALID_HEX, std::string(64, 'a')).success);
+    LOGOS_ASSERT_EQ(g_lastOptionalTip, std::string(32, static_cast<char>(0xAA)));
+    delete module;
+}
+
+LOGOS_TEST(wallet_get_balance_rejects_invalid_tip) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    StdLogosResult result = module->wallet_get_balance(VALID_HEX, "abcd");
+    LOGOS_ASSERT_FALSE(result.success);
+    LOGOS_ASSERT_TRUE(contains(result.error, "Invalid optional tip"));
     delete module;
 }
 
@@ -1442,7 +1484,7 @@ LOGOS_TEST(wallet_get_claimable_vouchers_returns_json) {
     t.mockCFunction("get_claimable_vouchers_error").returns(0);
     t.mockCFunction("get_claimable_vouchers_count").returns(2);
 
-    StdLogosResult result = module->wallet_get_claimable_vouchers();
+    StdLogosResult result = module->wallet_get_claimable_vouchers(std::nullopt);
     LOGOS_ASSERT_TRUE(result.success);
     std::string json = result.value.get<std::string>();
     LOGOS_ASSERT_TRUE(contains(json, "\"vouchers\""));
@@ -1464,7 +1506,7 @@ LOGOS_TEST(wallet_get_claimable_vouchers_reports_rewards) {
     t.mockCFunction("get_claimable_vouchers_count").returns(3);
     t.mockCFunction("claimable_vouchers_reward_amount").returns(250);
 
-    StdLogosResult result = module->wallet_get_claimable_vouchers();
+    StdLogosResult result = module->wallet_get_claimable_vouchers(std::nullopt);
     LOGOS_ASSERT_TRUE(result.success);
     std::string json = result.value.get<std::string>();
     LOGOS_ASSERT_TRUE(contains(json, "\"reward_amount\":\"250\""));
@@ -1480,9 +1522,41 @@ LOGOS_TEST(wallet_get_claimable_vouchers_returns_error_on_ffi_failure) {
 
     t.mockCFunction("get_claimable_vouchers_error").returns(1);
 
-    StdLogosResult result = module->wallet_get_claimable_vouchers();
+    StdLogosResult result = module->wallet_get_claimable_vouchers(std::nullopt);
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "mock error"));
+    delete module;
+}
+
+LOGOS_TEST(wallet_get_claimable_vouchers_forwards_tip) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    t.mockCFunction("get_claimable_vouchers_error").returns(0);
+    t.mockCFunction("get_claimable_vouchers_count").returns(0);
+
+    LOGOS_ASSERT_TRUE(module->wallet_get_claimable_vouchers(std::nullopt).success);
+    LOGOS_ASSERT_EQ(g_lastOptionalTip, std::string("<null>"));
+
+    LOGOS_ASSERT_TRUE(module->wallet_get_claimable_vouchers("").success);
+    LOGOS_ASSERT_EQ(g_lastOptionalTip, std::string("<null>"));
+
+    LOGOS_ASSERT_TRUE(module->wallet_get_claimable_vouchers(std::string(64, 'a')).success);
+    LOGOS_ASSERT_EQ(g_lastOptionalTip, std::string(32, static_cast<char>(0xAA)));
+    delete module;
+}
+
+LOGOS_TEST(wallet_get_claimable_vouchers_rejects_invalid_tip) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    StdLogosResult result = module->wallet_get_claimable_vouchers("abcd");
+    LOGOS_ASSERT_FALSE(result.success);
+    LOGOS_ASSERT_TRUE(contains(result.error, "Invalid optional tip"));
     delete module;
 }
 
@@ -1895,6 +1969,38 @@ LOGOS_TEST(get_chain_id_returns_error_on_ffi_failure) {
     StdLogosResult result = module->get_chain_id();
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "mock error"));
+    delete module;
+}
+
+LOGOS_TEST(get_fork_digest_returns_fork_digest_on_success) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    t.mockCFunction("get_fork_digest").returns("abababababababababababababababababababababababababababababababab");
+    t.mockCFunction("get_fork_digest_error").returns(0);
+
+    StdLogosResult result = module->get_fork_digest();
+    LOGOS_ASSERT_TRUE(result.success);
+    LOGOS_ASSERT_EQ(result.value.get<std::string>(), std::string("abababababababababababababababababababababababababababababababab"));
+    LOGOS_ASSERT(t.cFunctionCalled("get_fork_digest"));
+    LOGOS_ASSERT(t.cFunctionCalled("free_cstring"));
+    delete module;
+}
+
+LOGOS_TEST(get_fork_digest_returns_error_on_ffi_failure) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    t.mockCFunction("get_fork_digest_error").returns(1);
+
+    StdLogosResult result = module->get_fork_digest();
+    LOGOS_ASSERT_FALSE(result.success);
+    LOGOS_ASSERT_TRUE(contains(result.error, "mock error"));
+    LOGOS_ASSERT(t.cFunctionCalled("free_operation_status"));
     delete module;
 }
 
