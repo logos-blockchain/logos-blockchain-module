@@ -4,8 +4,7 @@ Source: logos-blockchain @ `2c65264` ("genesis ceremony for devnet version 0.3.0
 All paths below are relative to that repo root (github.com/logos-blockchain/logos-blockchain) unless prefixed with `module:`
 (= `/workspace/repos/logos-blockchain-module`). `cb/` = `c-bindings/src/`.
 
-The calls in §3 and §5 are updated for `5a5a1ea` (private UTXOs). The block, transaction and event JSON (§1, §2) is not:
-it and the mock still use the shapes from before private UTXOs.
+The shapes are updated for `5a5a1ea` (private UTXOs). Line numbers still point at `2c65264`.
 
 ---
 
@@ -30,26 +29,27 @@ Every node-touching function is `runtime.block_on(async {...})` on the node's to
 | Rust type | JSON encoding | Source |
 |---|---|---|
 | `HeaderId`, `ContentId`, `TxHash`, `ChannelId`, `MsgId`, `DeclarationId` (32 B) | lowercase hex, **no `0x`**, 64 chars. Deserialize accepts an optional `0x`. | `utils/src/lib.rs:19-50`, `core/src/utils/mod.rs:17-46` |
-| Field elements via `serde_fr`: `NoteId`, `ZkPublicKey`, `VoucherCm`, `VoucherNullifier`, `PowNullifier`, `RewardsRoot`, `entropy_contribution`, `epoch_nonce`, `zk_id` | hex of the **32 little-endian bytes** of the canonical integer, no `0x`. Values >= the BN254 modulus are rejected on input, so the most significant (last) byte must be <= `0x30`. Fr(1) = `"01"+"00"*31`. | `zk/groth16/src/serde.rs:1-22`, `zk/groth16/src/lib.rs:47-53` |
-| bare `Hash = [u8;32]` (`Utxo.op_id`, `TxEvent.op_id`, `ClaimPowRewardOp.block_hash`) | **JSON array of 32 integers** | `core/src/crypto.rs:4`, `core/src/mantle/ledger.rs:491-495`, `core/src/mantle/ops/pow.rs:88` |
+| Field elements via `serde_fr`: `NoteCommitment`, `NoteNullifier`, `ZkPublicKey`, `PowNullifier`, commitment roots, `entropy_contribution`, `epoch_nonce`, `zk_id` | hex of the **32 little-endian bytes** of the canonical integer, no `0x`. Values >= the BN254 modulus are rejected on input, so the most significant (last) byte must be <= `0x30`. Fr(1) = `"01"+"00"*31`. | `zk/groth16/src/serde.rs:1-22`, `zk/groth16/src/lib.rs:47-53` |
+| bare `Hash = [u8;32]` (`TxEvent.op_id`, `ClaimPowRewardOp.block_hash`) | **JSON array of 32 integers** | `core/src/crypto.rs:4`, `core/src/mantle/ledger.rs:491-495`, `core/src/mantle/ops/pow.rs:88` |
 | `Value` (u64), `Slot` (u64), `Epoch` (u32), `Nonce`, gas newtypes, `height` | JSON **numbers** (never strings). Note that u64 values such as the faucet's `18446744073709551615` exceed 2^53. | `core/src/mantle/ledger.rs:89`, `consensus/cryptarchia-engine/src/time.rs:30,39`, `core/src/mantle/gas.rs:14,43,72` |
 | Ed25519 public key / `ProviderId` | hex, 64 chars | `kms/keys/src/keys/ed25519/public.rs:14-23` |
 | Ed25519 signature | hex, 128 chars | `kms/keys/src/keys/ed25519/signature.rs:14-20` |
-| `ZkSignature` | `{"pi_a": hex64, "pi_b": hex128, "pi_c": hex64}` | `kms/keys/src/keys/zk/signature.rs:13-26,69-109` |
-| Leader proof (PoL) / claim proof (PoC) | hex, 256 chars (128 B compressed) | `core/src/proofs/leader_proof.rs:352-362`, `core/src/proofs/leader_claim_proof.rs:172-181` |
-| `Version` | the string `"Bedrock"` | `core/src/header/mod.rs:115-127` |
+| `ZkTransferProof` | `{"pi_a": hex64, "pi_b": hex128, "pi_c": hex64}` | `kms/keys/src/keys/zk/signature.rs:13-26,69-109` |
+| Leader proof (PoL) | hex, 256 chars (128 B compressed) | `core/src/proofs/leader_proof.rs` |
 | `InscriptionOp.inscription` | hex string | `core/src/mantle/ops/channel/inscribe.rs:38-48` |
 | `DepositOp.metadata` | **array of integers** | `core/src/mantle/ops/channel/deposit.rs:31` |
 | `ServiceType::BlendNetwork` | `"BN"` | `core/src/sdp/mod.rs:274-277` |
 | libp2p `PeerId` | base58 string `"12D3KooW..."` | libp2p serde |
 | enums in general | serde default **externally tagged** (`{"Variant": {...}}`), no `rename_all` | per type, below |
 
-FFI byte arrays (`HeaderId`, `TxHash`, `NoteId`, public keys in structs) are the **same 32 bytes** the JSON hex encodes. For Fr types that is the LE encoding (`fr_to_bytes`, e.g. `cb/api/wallet.rs:587-590`). The module hex-encodes them lowercase without `0x` (`module:...cpp:131-136`), so the module's hex equals the JSON hex.
+Decoding a proof (`ZkTransferProof`, PoL) fails unless every coordinate is below the BN254 base field modulus and no point has bit 6 of its last byte set. Random bytes mostly fail this.
+
+FFI byte arrays (`HeaderId`, `TxHash`, `NoteCommitment`, public keys in structs) are the **same 32 bytes** the JSON hex encodes. For Fr types that is the LE encoding (`fr_to_bytes`, e.g. `cb/api/wallet.rs:587-590`). The module hex-encodes them lowercase without `0x` (`module:...cpp:131-136`), so the module's hex equals the JSON hex.
 
 ### 0.4 Hashes
 - **Tx hash** = Blake2b-256(`"MANTLE_TXHASH_V1"` ‖ canonical binary encoding of the ops). The encoding is the op count, then `opcode‖payload` for each op. **Proofs are excluded** (`core/src/mantle/transactions/tx_list/op_refs.rs:40-49`, `.../tx_list/hash.rs:6-9`). For a mock, any 32 random bytes are fine, but they must be stable per tx.
-- **Header id** = Blake2b-256(`"BLOCK_ID_V1"` ‖ version byte ‖ parent ‖ slot u64 LE ‖ body_root ‖ voucher_cm ‖ entropy (Fr LE) ‖ proof (128 B) ‖ leader_key) (`core/src/header/mod.rs:193-210`). `body_root` = Blake2b(`"BODY_ROOT_V1"` ‖ uncles ‖ tx merkle root) (`core/src/block/mod.rs:381-390`).
-- **Note id** = Fr hash (`NOTE_ID_V1`, op_id, output_index, note) (`core/src/mantle/ledger.rs:497+`).
+- **Header id:** a hash of the header. For a mock, any 32 stable bytes are fine.
+- **Notes:** on-chain a note is only its **commitment** (Fr). Spending it publishes its **nullifier** (Fr), which only the owner can link to the commitment.
 - **DeclarationId** = Blake2b-256(`"BN"` ‖ provider_id ‖ fr_to_bytes(zk_id) ‖ encoded locators) (`core/src/sdp/mod.rs:512-531`).
 
 ---
@@ -68,23 +68,15 @@ All three take `void (*cb)(const char*)` and return an `OperationStatus` saying 
 - **Missing block:** if the block is not in storage it is logged and skipped.
 - **Shape:** same as `get_block` (§2.1), except every tx has a leading `"id"`:
 ```json
-{"header":{"version":"Bedrock","parent_block":"21b3b6e64dde10c41949c30139844c46d556bbc94794703bb870396d1358dec4","slot":689412,
-  "body_root":"1a09520fd6696cef9bc9c9dad5cc1283964261983c9aef664d8d4b40f1a7aac6",
-  "proof_of_leadership":{"proof":"bbb88bea9127dc82cb879e7e3766b36b9a724d7ae57699f2bf997dc3add836a409bfba579d0fe2a109c0af88050ffeae752be223c0a783ebec6ce768cd7cd443a464fc5099bea6b9086fea654dcb8306fbae601c8465498dc76a3d9160e6416c12285dc441471704c6032aa54fa15c77a676004c1d25b11257bdda1cad38d161",
-    "entropy_contribution":"ac426b92c1ddd0f98717ab61925aed75f7676526738992275b67682c9aafa90b",
-    "leader_key":"a741dfbcffd8c8c76843a96e4d509d61c5da0001d434a1c0746e7438401ff7df",
-    "voucher_cm":"5e0d1c2b3a49586776859463a2b1c0dfeefd0c1b2a39485766758493a2b1c00f"}},
- "signature":"944cb27ca30c7085b157374d5721ca0fdd03bda0cb7ab817917ae41ef12555b475c5504eb646cdc4911f100b813b07c054c83782b8f2269bd4fb91a77200dfd1",
+{"header":{"parent_block":"21b3...dec4","slot":689412,"body_root":"1a09...aac6",
+  "proof_of_leadership":{"proof":"bbb8...(256 hex)","entropy_contribution":"ac42...a90b","reward_commitment":"5e0d...c00f","reward_value":4200}},
  "uncle_headers":[],
  "transactions":[
-  {"id":"9f3c1e0a7b2d4c6e8f00112233445566778899aabbccddeeff0011223344aa55",
-   "mantle_tx":{"ops":[{"opcode":0,"payload":{
-     "inputs":["3a5f0e1d2c3b4a59687766554433221100ffeeddccbbaa99887766554433220b"],
-     "outputs":[{"value":1000,"pk":"6d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e50a"},
-                {"value":4249,"pk":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"}]}}]},
-   "ops_proofs":[{"ZkSig":{"pi_a":"21b3b6e64dde10c41949c30139844c46d556bbc94794703bb870396d1358dec4",
-     "pi_b":"766866c9e4092606130b0923be06f96955ca161bbb3443cb95d02a7c5a375270a35998f1cd3b78fe6925ce80bcee53d01663d9bbb6d47a39f037cbe11f0c59c0",
-     "pi_c":"1a09520fd6696cef9bc9c9dad5cc1283964261983c9aef664d8d4b40f1a7aac6"}}]}]}
+  {"id":"9f3c...aa55",
+   "mantle_tx":{"fork_digest":"5f1d...eedd","ops":[{"opcode":0,"payload":{
+     "inputs":["3a5f...220b"],"outputs":["6d1e...e50a","41fe...b60c"],
+     "commitment_merkle_root":"0d4c...7f0e","excess_value":610}}]},
+   "ops_proofs":[{"ZkTransfer":{"pi_a":"...64","pi_b":"...128","pi_c":"...64"}}]}]}
 ```
 - **No header id anywhere**, so consumers cannot get a block's own id from this stream (they must take it from the next block's `parent_block`).
 - **Module post-processing** (`module:...cpp:480-498`): it emits `newBlock` with `{"block": "<the JSON above as a STRING>"}`, i.e. **double-encoded**. On NULL it emits the literal `null` and clears `is_new_blocks_subscribed`. It also `fprintf`s every block to stderr.
@@ -95,27 +87,17 @@ All three take `void (*cb)(const char*)` and return an `OperationStatus` saying 
 - **Coverage:** also fires for fork blocks. `tip`/`lib` are the chain state **after** processing this block.
 - **Shape** (struct field order):
 ```json
-{"block":{
-   "header":{"id":"c41a7e0b5d3f2a1908e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281",
-             "parent_block":"21b3b6e64dde10c41949c30139844c46d556bbc94794703bb870396d1358dec4",
-             "slot":689412,
-             "body_root":"1a09520fd6696cef9bc9c9dad5cc1283964261983c9aef664d8d4b40f1a7aac6",
-             "proof_of_leadership":{"proof":"bbb8...(256 hex)","entropy_contribution":"ac42...0b","leader_key":"a741...f7df","voucher_cm":"5e0d...c00f"}},
-   "uncle_headers":[],
-   "transactions":[
-     {"mantle_tx":{"hash":"9f3c1e0a7b2d4c6e8f00112233445566778899aabbccddeeff0011223344aa55",
-                   "ops":[{"opcode":0,"payload":{"inputs":["3a5f...220b"],"outputs":[{"value":1000,"pk":"6d1e...e50a"},{"value":4249,"pk":"41fe...b60c"}]}}]},
-      "ops_proofs":[{"ZkSig":{"pi_a":"...64","pi_b":"...128","pi_c":"...64"}}]}]},
- "tip":"c41a7e0b5d3f2a1908e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281",
- "tip_slot":689412,
- "lib":"0b7d2e9f4a1c3e5d7f9b0a2c4e6d8f1a3b5c7d9e0f2a4b6c8d0e1f3a5b7c9d0e",
- "lib_slot":685801}
+{"block":{"header":{"id":"c41a...9281","parent_block":"21b3...dec4","slot":689412,"body_root":"1a09...aac6",
+  "proof_of_leadership":{"proof":"bbb8...(256 hex)","entropy_contribution":"ac42...a90b","reward_commitment":"5e0d...c00f","reward_value":4200}},
+ "uncle_headers":[],
+ "transactions":[
+  {"mantle_tx":{"hash":"9f3c...aa55","fork_digest":"5f1d...eedd","ops":[{"opcode":0,"payload":{
+     "inputs":["3a5f...220b"],"outputs":["6d1e...e50a","41fe...b60c"],
+     "commitment_merkle_root":"0d4c...7f0e","excess_value":610}}]},
+   "ops_proofs":[{"ZkTransfer":{"pi_a":"...64","pi_b":"...128","pi_c":"...64"}}]}]},
+ "tip":"c41a...9281","tip_slot":689412,"lib":"0b7d...9d0e","lib_slot":685801}
 ```
-- **Differences from the core shape:**
-  - `header.id` is present.
-  - There is **no `version`** and **no block `signature`**.
-  - Uncle headers are `{"header": <API header with id>, "signature": hex128}`.
-  - The tx hash lives at `mantle_tx.hash`.
+- **Differences from the core shape:** `header.id` is present, uncle headers have it too, and the tx hash lives at `mantle_tx.hash`.
 - **Module post-processing:** emits `processedBlock(<raw string>)` unchanged. NULL becomes `"null"` and clears `is_processed_blocks_subscribed` (`module:...cpp:504-515`).
 
 ### 1.3 `subscribe_to_lib_blocks` - `cb/api/subscriptions.rs:244-315`
@@ -137,17 +119,14 @@ All three take `void (*cb)(const char*)` and return an `OperationStatus` saying 
 
 ### 2.1 `get_block(node, const HeaderId*)` - `cb/api/storage.rs:31-117`
 - **Returns** `Option<Block<SignedOps<Unverified,StandardMode>>>` straight from storage (`services/api/src/http/mantle.rs:691-713`), serialized in the **core** shape (`core/src/block/mod.rs:103-110`; header `core/src/header/mod.rs:166-173`; leader proof `core/src/proofs/leader_proof.rs:27-37`; uncle `core/src/block/uncle.rs:64-68`; tx `core/src/mantle/transactions/tx_list/signed_ops.rs:327-356`).
-  - Block: `{header, signature, uncle_headers (<=4), transactions (<=1024)}`.
-  - Header: `{version, parent_block, slot, body_root, proof_of_leadership{proof, entropy_contribution, leader_key, voucher_cm}}`.
-  - Tx: `{"mantle_tx":{"ops":[...]},"ops_proofs":[...]}`. **No hash, no header id, and no gas or fee fields** (fees are implicit, see §5.4).
+  - Block: `{header, uncle_headers, transactions}`.
+  - Header: `{parent_block, slot, body_root, proof_of_leadership{proof, entropy_contribution, reward_commitment, reward_value}}`.
+  - Tx: `{"mantle_tx":{"fork_digest":hex,"ops":[...]},"ops_proofs":[...]}`. **No hash and no header id.** The fee is the sum of the ops' `excess_value`.
 - **Lookup:** any stored block, canonical or not, is found.
 - **Errors:**
   - Not found (or a stored block that fails decode/verification): `NotFound` "No block found for header id [..]". The id is printed as a Debug byte array.
   - Relay failure: `RelayError` "Failed to get block: ..".
-- **Example:** identical to §1.1 without the `"id"` key in transactions.
-```json
-{"header":{"version":"Bedrock","parent_block":"21b3b6e64dde10c41949c30139844c46d556bbc94794703bb870396d1358dec4","slot":689412,"body_root":"1a09520fd6696cef9bc9c9dad5cc1283964261983c9aef664d8d4b40f1a7aac6","proof_of_leadership":{"proof":"bbb88bea9127dc82cb879e7e3766b36b9a724d7ae57699f2bf997dc3add836a409bfba579d0fe2a109c0af88050ffeae752be223c0a783ebec6ce768cd7cd443a464fc5099bea6b9086fea654dcb8306fbae601c8465498dc76a3d9160e6416c12285dc441471704c6032aa54fa15c77a676004c1d25b11257bdda1cad38d161","entropy_contribution":"ac426b92c1ddd0f98717ab61925aed75f7676526738992275b67682c9aafa90b","leader_key":"a741dfbcffd8c8c76843a96e4d509d61c5da0001d434a1c0746e7438401ff7df","voucher_cm":"5e0d1c2b3a49586776859463a2b1c0dfeefd0c1b2a39485766758493a2b1c00f"}},"signature":"944cb27ca30c7085b157374d5721ca0fdd03bda0cb7ab817917ae41ef12555b475c5504eb646cdc4911f100b813b07c054c83782b8f2269bd4fb91a77200dfd1","uncle_headers":[],"transactions":[{"mantle_tx":{"ops":[{"opcode":0,"payload":{"inputs":["3a5f0e1d2c3b4a59687766554433221100ffeeddccbbaa99887766554433220b"],"outputs":[{"value":1000,"pk":"6d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e50a"},{"value":4249,"pk":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"}]}}]},"ops_proofs":[{"ZkSig":{"pi_a":"21b3b6e64dde10c41949c30139844c46d556bbc94794703bb870396d1358dec4","pi_b":"766866c9e4092606130b0923be06f96955ca161bbb3443cb95d02a7c5a375270a35998f1cd3b78fe6925ce80bcee53d01663d9bbb6d47a39f037cbe11f0c59c0","pi_c":"1a09520fd6696cef9bc9c9dad5cc1283964261983c9aef664d8d4b40f1a7aac6"}}]},{"mantle_tx":{"ops":[{"opcode":48,"payload":{"rewards_root":"0d4c3b2a19087f6e5d4c3b2a19087f6e5d4c3b2a19087f6e5d4c3b2a19087f0e","voucher_nullifier":"1d2c3b4a5968778695a4b3c2d1e0f00112233445566778899aabbccddeeff00a","pk":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"}},{"opcode":0,"payload":{"inputs":["7b6a5948372615049382716051403928170615049382716051403928170615a0"],"outputs":[{"value":9999390,"pk":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"}]}}]},"ops_proofs":[{"PoC":{"proof":"aa11...(256 hex)"}},{"ZkSig":{"pi_a":"...","pi_b":"...","pi_c":"..."}}]}]}
-```
+- **Example:** §1.1 without the `"id"` key in transactions.
 - **Module post-processing:** passes the string through unchanged (`module:...cpp:1754-1775`).
 
 ### 2.2 `get_blocks(node, from_slot, to_slot)` - `cb/api/storage.rs:224-327`
@@ -163,23 +142,14 @@ All three take `void (*cb)(const char*)` and return an `OperationStatus` saying 
   - `to < from`: an error from the service, reported as `RelayError` "Failed to get blocks: ..".
   - Values over usize: `ValidationError` "from_slot overflow." / "to_slot overflow." (`cb/api/storage.rs:304-316`).
 - **During Bootstrapping LIB = genesis**, so `get_blocks` returns at most the genesis block.
-- **Example** (2 blocks):
-```json
-[{"header":{"version":"Bedrock","parent_block":"ff01...","slot":685790,"body_root":"...","proof_of_leadership":{...}},"signature":"...","uncle_headers":[],"transactions":[]},
- {"header":{"version":"Bedrock","parent_block":"<id of previous block>","slot":685801,"body_root":"...","proof_of_leadership":{...}},"signature":"...","uncle_headers":[],"transactions":[]}]
-```
 - **Module post-processing:** pass-through (`module:...cpp:1777-1793`).
 
 ### 2.3 `get_transaction(node, const TxHash*)` - `cb/api/storage.rs:119-215`
-- **Returns** a single core-shape `SignedOps`: `{"mantle_tx":{"ops":[...]},"ops_proofs":[...]}`. **No hash, no block reference, no inclusion status** (`services/api/src/http/mantle.rs:750-764`).
+- **Returns** a single core-shape `SignedOps`: `{"mantle_tx":{"fork_digest":hex,"ops":[...]},"ops_proofs":[...]}`. **No hash, no block reference, no inclusion status** (`services/api/src/http/mantle.rs:750-764`).
 - **Coverage:** the storage key `TxHash` is **only written by the mempool** (`services/tx-service/src/storage/adapters/rocksdb.rs:45-50`).
   - Found: txs currently in this node's mempool (local or gossiped), plus included ones for ~10 min after mempool removal (`REMOVED_ITEM_GRACE_PERIOD`, pruned lazily on the next canonical block; `services/tx-service/src/backend/pool.rs:23,207-224,360-381`).
   - Older txs, or txs only seen inside synced blocks, give `NotFound`. **It is not a chain index.**
 - **Errors:** `NotFound` "No transaction found for hash ..", `RuntimeError` "Failed to get transaction: ..".
-- **Example:**
-```json
-{"mantle_tx":{"ops":[{"opcode":0,"payload":{"inputs":["3a5f0e1d2c3b4a59687766554433221100ffeeddccbbaa99887766554433220b"],"outputs":[{"value":1000,"pk":"6d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e50a"},{"value":4249,"pk":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"}]}}]},"ops_proofs":[{"ZkSig":{"pi_a":"21b3b6e64dde10c41949c30139844c46d556bbc94794703bb870396d1358dec4","pi_b":"766866c9e4092606130b0923be06f96955ca161bbb3443cb95d02a7c5a375270a35998f1cd3b78fe6925ce80bcee53d01663d9bbb6d47a39f037cbe11f0c59c0","pi_c":"1a09520fd6696cef9bc9c9dad5cc1283964261983c9aef664d8d4b40f1a7aac6"}}]}
-```
 
 ### 2.4 Op and OpProof catalogue (used by every block, tx and fund shape)
 
@@ -189,56 +159,36 @@ All three take `void (*cb)(const char*)` and return an `OperationStatus` saying 
 
 | Op | opcode | payload | required proof |
 |---|---|---|---|
-| Transfer | 0 | `{"inputs":[NoteId Fr-hex], "outputs":[{"value":u64,"pk":Fr-hex}]}` (`core/src/mantle/ops/transfer.rs:32-36`, `core/src/mantle/ledger.rs:478-481`) | `{"ZkSig":{pi_a,pi_b,pi_c}}` |
-| ChannelConfig | 16 | `{"channel":hex,"parent":hex,"keys":[ed-hex],"posting_timeframe":u32,"posting_timeout":u32,"configuration_threshold":u16,"transfer_threshold":u16}` (`.../channel/config.rs`) | `{"ChannelMultiSigProof":{"signatures":[{"signature":hex128,"channel_key_index":u16}]}}` |
-| ChannelInscribe | 17 | `{"channel_id":hex,"inscription":hex,"parent":MsgId hex,"signer":ed-hex}` (`.../channel/inscribe.rs:60-73`) | `{"Ed25519Sig":hex128}` |
-| ChannelDeposit | 18 | `{"channel_id":hex,"inputs":[NoteId],"metadata":[ints]}` (`.../channel/deposit.rs:33-38`) | ZkSig |
-| ChannelWithdraw | 19 | `{"channel_id","inputs"}` (`.../channel/withdraw.rs:36-40`) | ChannelMultiSigProof |
-| ChannelTransfer | 20 | `{"channel_id","inputs","outputs"}` (`.../channel/channel_transfer.rs`) | ChannelMultiSigProof |
-| SDPDeclare | 32 | `{"service_type":"BN","locators":["/ip4/../udp/../quic-v1"] (1-8),"provider_id":ed-hex,"zk_id":Fr-hex,"service_note_id":Fr-hex}` (`core/src/sdp/mod.rs:503-510`) | `{"ZkAndEd25519Sigs":{"zk_sig":{..},"ed25519_sig":hex128}}` |
-| SDPWithdraw | 33 | `{"declaration_id":hex,"nonce":u64,"service_note_id":Fr-hex}` (`core/src/sdp/mod.rs:564-568`) | ZkSig |
-| SDPActive | 34 | `{"declaration_id","nonce","metadata":{"Blend":{"epoch","signing_key","proof_of_quota":{"key_nullifier":Fr-hex,"proof":{"pi_a":[ints],"pi_b":[ints],"pi_c":[ints]}},"proof_of_selection":{"selection_randomness":..}}}}` (`core/src/sdp/mod.rs:571-581`, `core/src/sdp/blend.rs:27-33`) | ZkSig |
-| LeaderClaim | 48 | `{"rewards_root":Fr-hex,"voucher_nullifier":Fr-hex,"pk":Fr-hex}` (`.../leader_claim.rs:59-64`) | `{"PoC":{"proof":hex256}}` |
-| ClaimPowReward | 64 | `{"epoch_nonce":Fr-hex,"block_hash":[32 ints],"public_key":Fr-hex}` (`.../pow.rs:81-91`) | `{"None":null}` |
+| Transfer | 0 | `{"inputs":[nullifier],"outputs":[commitment],"commitment_merkle_root":Fr-hex,"excess_value":u64}` | `{"ZkTransfer":{pi_a,pi_b,pi_c}}` |
+| ChannelConfig | 16 | `{"channel":hex,"parent":hex,"keys":[ed-hex],"posting_timeframe":u32,"posting_timeout":u32,"configuration_threshold":u16}` | `{"ChannelMultiSigProof":{"signatures":..}}` |
+| ChannelInscribe | 17 | `{"channel_id":hex,"inscription":hex,"parent":MsgId hex,"signer":ed-hex,"mini_blocks":[[step]]}` | `{"ChannelInscribe":{"signature":hex128,"step_proofs":[ZkTransferProof]}}` |
+| ChannelDeposit | 18 | `{"channel_id":hex,"inputs":[nullifier],"outputs":[commitment],"commitment_merkle_root":Fr-hex,"excess_value":u64,"metadata":[ints]}` | ZkTransfer |
+| ChannelWithdraw | 19 | `{"channel_id","inputs","outputs","commitment_merkle_root"}` | ZkTransfer |
+| SDPDeclare | 32 | `{"service_type":"BN","locators":["/ip4/../udp/../quic-v1"],"provider_id":ed-hex,"zk_id":Fr-hex,"note_pk":Fr-hex,"note_stake_pk":Fr-hex,"inputs":[nullifier],"commitment_merkle_root":Fr-hex,"amount":u64}` | `{"ZkAndEd25519Sigs":{"zk_proof":{..},"ed25519_sig":hex128}}` |
+| SDPWithdraw | 33 | `{"declaration_id":hex,"service_note_nullifier":Fr-hex,"outputs":[commitment],"excess_value":u64}` | ZkAndEd25519Sigs |
+| SDPActive | 34 | `{"declaration_id","nonce","metadata":{"Blend":{"epoch","signing_key","proof_of_quota":{"key_nullifier":Fr-hex,"proof":{"pi_a":[32 ints],"pi_b":[64 ints],"pi_c":[32 ints]}},"proof_of_selection":{"selection_randomness":Fr-hex}}}}` | `{"Ed25519Sig":hex128}` |
+| ClaimPowReward | 48 | `{"block_hash":[32 ints],"public_key":Fr-hex,"nonce":Fr-hex}` | `{"None":null}` |
 
 ---
 
 ### 2.5 `get_block_events(node, const HeaderId*)` - `cb/api/cryptarchia.rs:162-266`
 - **Returns** `Events(Vec<Event>)`, a newtype, so the output is a **top-level JSON array** (`core/src/events/mod.rs:23-24`). Every enum is externally tagged.
-- **Top level:** `Event = {"Header": HeaderEvent} | {"Tx": TxEvent}` (`core/src/events/mod.rs:64-70`).
-- **`TxEvent`** = `{"tx_hash": hex, "op_id": [32 ints], "payload": TxEventPayload}` (`:85-90`).
-- **`TxEventPayload`** (`:121-141`). These are **all** the variants:
-  - `{"Deposit": {"channel_id": hex, "amount": u64, "metadata": [ints], "notes": [{"note_id": Fr-hex, "value": u64, "pk": Fr-hex}]}}`
-    - Emitted in `core/src/mantle/ops/channel/deposit.rs:165-195`.
-    - `notes` are the channel notes re-created from the inputs; `pk` = depositor.
-  - `{"LeaderRewardClaimed": {"voucher_nullifier": Fr-hex, "utxo": Utxo}}`
-    - Emitted in `core/src/mantle/ops/leader_claim.rs:283-311`.
-    - `utxo = {"op_id": <claim op_id, 32 ints>, "output_index": 0, "note": {"value": reward_amount, "pk": LeaderClaimOp.pk}}`.
-    - The value is the **gross** per-voucher reward; the claim fee is not in it.
-  - `{"PoWRewardClaimed": {"pow_nullifier": Fr-hex, "utxo": Utxo}}`
-    - Emitted in `core/src/mantle/ops/pow.rs:330-370`.
-    - `note.value` = `epoch_reward` (25,000,000 on devnet); `note.pk` = the ticket's `public_key`. This is NOT the claim address (§4.4).
-- **`HeaderEvent`** (`:144-158`):
-  - `{"SdpNoteUnlocked": {"note_id": Fr-hex, "service_type": "BN", "declaration_id": hex}}`
-    - Emitted in `ledger/src/mantle/sdp/mod.rs:225-265` once `epoch > withdraw_at`.
-  - `{"SdpRewardDistributed": {"service_type": "BN", "utxo": Utxo}}`
-    - Emitted at epoch rollover in `ledger/src/mantle/sdp/mod.rs:185-210`.
-    - `op_id` = `create_reward_op_id(epoch, service)`; `note.pk` = the provider's `zk_id`.
-- **`Utxo`** = `{"op_id": [32 ints], "output_index": usize, "note": {"value": u64, "pk": Fr-hex}}` (`core/src/mantle/ledger.rs:490-495`). There are no serde attributes, so `op_id` is a number array.
-- **No channel inscribe/config/withdraw/transfer events exist, and no Transfer event either.**
-- **Order:** header events first, then tx events in tx/op order (`ledger/src/lib.rs:269-302`).
+- **Top level:** `Event = {"Header": HeaderEvent} | {"Tx": TxEvent} | {"Block": BlockEvent}`, in that order.
+- **`Note`** = `{"value": u64, "nonce": Fr-hex, "public_key": Fr-hex, "stake_public_key": Fr-hex}`.
+- **`HeaderEvent`:**
+  - `{"SdpDeclarationRemoved": {"service_type": "BN", "declaration_id": hex}}`: a withdrawn declaration is gone, once `epoch > withdraw_at`.
+  - `{"SdpRewardDistributed": {"service_type": "BN", "note": Note}}`: at epoch rollover, to the provider's `note_pk`.
+  - `{"WithdrawalReleased": {"note_set": set, "inputs": [nullifier], "outputs": [commitment]}}`: `inputs` is empty for an SDP withdrawal.
+- **`TxEvent`** = `{"tx_hash": hex, "op_id": [32 ints], "payload": TxEventPayload}`, with the payloads:
+  - `{"Deposit": {"channel_id": hex, "metadata": [ints], "outputs": [commitment]}}`
+  - `{"PoWRewardClaimed": {"pow_nullifier": Fr-hex, "note": Note}}`: the note belongs to the ticket's `public_key`, NOT the claim address.
+- **`BlockEvent`:**
+  - `{"LeaderRewardPaid": {"commitment": Fr-hex, "value": u64}}`: every block.
+  - `{"NoteSetUpdated": {"note_set": set, "nullifiers": [..], "commitments": [..]}}`: one per set that changed. `set` is `"ledger"`, `"sdp"` or `"channel:<hex>"`.
 - **Storage:** stored per block in the same batch as the block (`services/storage/src/rocksdb/mod.rs:120-145`). A block with no events gives `[]`.
 - **Errors:**
   - Unknown/pruned block: `NotFound` "No block found for header id ..".
   - Relay failure: `ServiceError` "Failed to get block events: ..".
-- **Example:**
-```json
-[{"Header":{"SdpRewardDistributed":{"service_type":"BN","utxo":{"op_id":[12,34,56,78,90,11,22,33,44,55,66,77,88,99,100,111,122,133,144,155,166,177,188,199,200,211,222,233,244,255,1,7],"output_index":0,"note":{"value":1520,"pk":"5a1f0e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d20e"}}}}},
- {"Header":{"SdpNoteUnlocked":{"note_id":"0b9e8d7c6b5a49382716051423324150607f8e9dacbbcad9e8f70615243320a","service_type":"BN","declaration_id":"7c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d"}}},
- {"Tx":{"tx_hash":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","op_id":[201,4,17,99,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,88],"payload":{"LeaderRewardClaimed":{"voucher_nullifier":"1d2c3b4a5968778695a4b3c2d1e0f00112233445566778899aabbccddeeff00a","utxo":{"op_id":[201,4,17,99,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,88],"output_index":0,"note":{"value":4200,"pk":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"}}}}}},
- {"Tx":{"tx_hash":"aa01bb02cc03dd04ee05ff060718293a4b5c6d7e8f90a1b2c3d4e5f607182930","op_id":[3,1,4,1,5,9,2,6,5,3,5,8,9,7,9,3,2,3,8,4,6,2,6,4,3,3,8,3,2,7,9,5],"payload":{"PoWRewardClaimed":{"pow_nullifier":"44e0112233445566778899aabbccddeeff00112233445566778899aabbccdd0e","utxo":{"op_id":[3,1,4,1,5,9,2,6,5,3,5,8,9,7,9,3,2,3,8,4,6,2,6,4,3,3,8,3,2,7,9,5],"output_index":0,"note":{"value":25000000,"pk":"c0de0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e05"}}}}}},
- {"Tx":{"tx_hash":"bb02cc03dd04ee05ff060718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c","op_id":[9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9],"payload":{"Deposit":{"channel_id":"00ff112233445566778899aabbccddeeff00112233445566778899aabbccddee","amount":5000,"metadata":[1,2,3],"notes":[{"note_id":"6e0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d70f","value":5000,"pk":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"}]}}}}]
-```
 - **Module post-processing:** pass-through (`module:...cpp:1855-1880`).
 
 ### 2.6 `get_channel_state(node, const uint8_t* channel_id /*32B*/)` - `cb/api/channel.rs:28-120`
@@ -253,14 +203,13 @@ All three take `void (*cb)(const char*)` and return an `OperationStatus` saying 
   - `tip_sequencer_starting_slot`: u64
   - `posting_timeframe`: u32 (0 = infinite)
   - `posting_timeout`: u32 (0 = none)
-  - `transfer_threshold`: u16
 - **There is no balance field** (channel notes are not exposed).
 - **Errors:**
   - Unknown channel: `NotFound` "No channel found for id ..".
   - Service failure: `ServiceError` "Failed to get channel state: ..".
 - **Example:**
 ```json
-{"accredited_keys":["3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29","d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"],"configuration_threshold":1,"tip_message":"9a0c1d2e3f405162738495a6b7c8d9eafb0c1d2e3f405162738495a6b7c8d9ea","config_tip_hash":"0000000000000000000000000000000000000000000000000000000000000000","tip_slot":689300,"tip_sequencer":0,"tip_sequencer_starting_slot":689000,"posting_timeframe":0,"posting_timeout":0,"transfer_threshold":1}
+{"accredited_keys":["3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29","d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"],"configuration_threshold":1,"tip_message":"9a0c1d2e3f405162738495a6b7c8d9eafb0c1d2e3f405162738495a6b7c8d9ea","config_tip_hash":"0000000000000000000000000000000000000000000000000000000000000000","tip_slot":689300,"tip_sequencer":0,"tip_sequencer_starting_slot":689000,"posting_timeframe":0,"posting_timeout":0}
 ```
 - **Module post-processing:** pass-through (`module:...cpp:1574-1597`).
 
@@ -286,10 +235,11 @@ All three take `void (*cb)(const char*)` and return an `OperationStatus` saying 
 | field | type | required |
 |---|---|---|
 | `tip` | HeaderId hex or null | optional; null means current tip |
-| `tx_builder` | `MantleTxBuilder` | **yes, all four sub-fields required** (`core/src/mantle/transactions/builder.rs:64-71`) |
-| `tx_builder.mantle_tx` | `{"ops":[Op...]}` | yes |
-| `tx_builder.ledger_inputs` | `[Utxo]` (§2.5 Utxo shape) | yes |
-| `tx_builder.pending_transfer` | Transfer payload `{"inputs":[], "outputs":[]}`; `inputs` must equal the ids of `ledger_inputs` | yes |
+| `tx_builder` | `MantleTxBuilder` | **yes, all sub-fields required** (`core/src/mantle/transactions/builder.rs:64-71`) |
+| `tx_builder.mantle_tx` | `{"ops":[Op...]}`, no `fork_digest` | yes |
+| `tx_builder.funding_inputs`, `funding_outputs` | `[]` before funding | yes |
+| `tx_builder.funding_root` | Fr-hex | yes |
+| `tx_builder.openings` | `{}` before funding | yes |
 | `tx_builder.channel_multi_sig_proofs` | object, key = op index as a string, value = `{"signatures":[...]}` | yes |
 | `change_public_key` | Fr-hex | yes |
 | `funding_public_keys` | [Fr-hex] | yes |
@@ -298,8 +248,8 @@ All three take `void (*cb)(const char*)` and return an `OperationStatus` saying 
 
 **Output `WalletFundResponseBody`:**
 - `tip`: hex.
-- `funded_tx`: `{"ops":[...]}`, with the fee-paying Transfer appended as the **last** op.
-- `transfer_proof`: `{"ZkSig":{...}}` signed over `funded_tx`'s hash by the input owners, or `null` when no inputs were added.
+- `funded_tx`: `{"fork_digest":hex,"ops":[...]}`, with the fee-paying Transfer appended as the **last** op.
+- `transfer_proof`: `{"ZkTransfer":{...}}`, or `null` when no inputs were added.
 
 The caller signs its own ops and then submits `{mantle_tx: funded_tx, ops_proofs: [...own proofs..., transfer_proof]}`.
 
@@ -313,13 +263,8 @@ The caller signs its own ops and then submits `{mantle_tx: funded_tx, ops_proofs
 - It **does not submit**.
 - Funded notes are **reserved** in the wallet until they are seen spent or `pending_note_expiry_blocks` (default 10) immutable blocks pass. The reservation holds even when the call fails the fee cap (`services/wallet/src/lib.rs:665-677`).
 
-**Examples:**
-```json
-{"tip":null,"tx_builder":{"mantle_tx":{"ops":[{"opcode":17,"payload":{"channel_id":"00ff112233445566778899aabbccddeeff00112233445566778899aabbccddee","inscription":"68656c6c6f","parent":"0000000000000000000000000000000000000000000000000000000000000000","signer":"3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29"}}]},"ledger_inputs":[],"pending_transfer":{"inputs":[],"outputs":[]},"channel_multi_sig_proofs":{}},"change_public_key":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c","funding_public_keys":["41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"],"max_tx_fee":5000,"priority_fee_percent":0}
-```
-```json
-{"tip":"c41a7e0b5d3f2a1908e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281","funded_tx":{"ops":[{"opcode":17,"payload":{"channel_id":"00ff112233445566778899aabbccddeeff00112233445566778899aabbccddee","inscription":"68656c6c6f","parent":"0000000000000000000000000000000000000000000000000000000000000000","signer":"3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29"}},{"opcode":0,"payload":{"inputs":["6e0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d70f"],"outputs":[{"value":98765,"pk":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"}]}}]},"transfer_proof":{"ZkSig":{"pi_a":"21b3b6e64dde10c41949c30139844c46d556bbc94794703bb870396d1358dec4","pi_b":"766866c9e4092606130b0923be06f96955ca161bbb3443cb95d02a7c5a375270a35998f1cd3b78fe6925ce80bcee53d01663d9bbb6d47a39f037cbe11f0c59c0","pi_c":"1a09520fd6696cef9bc9c9dad5cc1283964261983c9aef664d8d4b40f1a7aac6"}}}
-```
+**Examples:** `module:rust-client/tests/fixtures/fund_request.json` and `fund_response.json`.
+
 - **Module post-processing:** pass-through (`module:...cpp:1633-1649`).
 
 ### 2.9 `get_chain_id(node)` - `cb/api/chain.rs:41-62`
@@ -607,7 +552,6 @@ The module renders each of these into JSON or hex. **The FFI never returns JSON 
 |---|---|
 | Transfer / Deposit / SDPWithdraw / SDPActive | 590 |
 | SDPDeclare | 646 |
-| LeaderClaim | 580 |
 | ClaimPowReward | 1 |
 | Inscribe | 56 |
 | ChannelConfig | 56 × config threshold |
