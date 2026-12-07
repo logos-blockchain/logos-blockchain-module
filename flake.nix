@@ -9,7 +9,7 @@
 
   inputs = {
     logos-module-builder.url = "github:logos-co/logos-module-builder/0.3.1";
-    logos-blockchain.url = "github:logos-blockchain/logos-blockchain/5a5a1eaf85d6a5a1a05f0307ac6b1799572391c1";
+    logos-blockchain.url = "github:logos-blockchain/logos-blockchain?ref=0.5.0-rc.1";
   };
 
   outputs = inputs@{ self, logos-module-builder, ... }:

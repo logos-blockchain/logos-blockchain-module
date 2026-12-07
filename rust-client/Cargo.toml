@@ -16,6 +16,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 
-lb-core = { package = "logos-blockchain-core", git = "https://github.com/logos-blockchain/logos-blockchain.git", rev = "5a5a1eaf85d6a5a1a05f0307ac6b1799572391c1", default-features = false }
-lb-common-http-client = { package = "logos-blockchain-common-http-client", git = "https://github.com/logos-blockchain/logos-blockchain.git", rev = "5a5a1eaf85d6a5a1a05f0307ac6b1799572391c1", default-features = false }
-lb-http-api-common = { package = "logos-blockchain-http-api-common", git = "https://github.com/logos-blockchain/logos-blockchain.git", rev = "5a5a1eaf85d6a5a1a05f0307ac6b1799572391c1", default-features = false }
+lb-core = { package = "logos-blockchain-core", git = "https://github.com/logos-blockchain/logos-blockchain.git", rev = "91ba15d6f5c06131d88fe99d897c26ce4b360f0d", default-features = false }
+lb-common-http-client = { package = "logos-blockchain-common-http-client", git = "https://github.com/logos-blockchain/logos-blockchain.git", rev = "91ba15d6f5c06131d88fe99d897c26ce4b360f0d", default-features = false }
+lb-http-api-common = { package = "logos-blockchain-http-api-common", git = "https://github.com/logos-blockchain/logos-blockchain.git", rev = "91ba15d6f5c06131d88fe99d897c26ce4b360f0d", default-features = false }
