@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "circomlib": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1743709510,
+        "narHash": "sha256-TK/u5NY+ZTZRFWO1loMeYKbR5L6WHvpTgSZiiY8F3kE=",
+        "owner": "iden3",
+        "repo": "circomlib",
+        "rev": "35e54ea21da3e8762557234298dbb553c175ea8d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "iden3",
+        "repo": "circomlib",
+        "rev": "35e54ea21da3e8762557234298dbb553c175ea8d",
+        "type": "github"
+      }
+    },
     "crane": {
       "locked": {
         "lastModified": 1780532242,
@@ -18,7 +35,7 @@
     "default-container": {
       "inputs": {
         "logos-container": "logos-container",
-        "logos-nix": "logos-nix_9",
+        "logos-nix": "logos-nix_10",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -45,7 +62,7 @@
     "default-container_2": {
       "inputs": {
         "logos-container": "logos-container_6",
-        "logos-nix": "logos-nix_56",
+        "logos-nix": "logos-nix_57",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -84,7 +101,7 @@
         ],
         "logos-module": "logos-module_4",
         "logos-module-loader": "logos-module-loader",
-        "logos-nix": "logos-nix_13",
+        "logos-nix": "logos-nix_14",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -135,7 +152,7 @@
         ],
         "logos-module": "logos-module_16",
         "logos-module-loader": "logos-module-loader_3",
-        "logos-nix": "logos-nix_60",
+        "logos-nix": "logos-nix_61",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -183,45 +200,107 @@
         "type": "github"
       }
     },
+    "ffiasm": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1767109792,
+        "narHash": "sha256-DgppHleTaTj1rROK3inMH/dasvSI2urJIncPyhMHvxc=",
+        "owner": "iden3",
+        "repo": "ffiasm",
+        "rev": "aa90166dc4c5a075b835a398e15cc1e06ac90e95",
+        "type": "github"
+      },
+      "original": {
+        "owner": "iden3",
+        "repo": "ffiasm",
+        "rev": "aa90166dc4c5a075b835a398e15cc1e06ac90e95",
+        "type": "github"
+      }
+    },
+    "json": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1596714557,
+        "narHash": "sha256-THordDPdH2qwk6lFTgeFmkl7iDuA/7YH71PTUe6vJCs=",
+        "owner": "nlohmann",
+        "repo": "json",
+        "rev": "350ff4f7ced7c4117eae2fb93df02823c8021fcb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nlohmann",
+        "repo": "json",
+        "rev": "350ff4f7ced7c4117eae2fb93df02823c8021fcb",
+        "type": "github"
+      }
+    },
     "logos-blockchain": {
       "inputs": {
         "crane": "crane",
         "logos-blockchain-circuits": "logos-blockchain-circuits",
-        "nixpkgs": "nixpkgs_2",
+        "nixpkgs": "nixpkgs_3",
         "rust-overlay": "rust-overlay",
         "rust-rapidsnark": "rust-rapidsnark"
       },
       "locked": {
-        "lastModified": 1796220136,
-        "narHash": "sha256-N7jDQCNcNEf1xxvHGNRSf0cDci94SJPIllmWhfONNxA=",
+        "lastModified": 1796290711,
+        "narHash": "sha256-KqniX9pM8s7mTiaNFolPEM3geedIuYFPyKw9wBJzx2I=",
         "owner": "logos-blockchain",
         "repo": "logos-blockchain",
-        "rev": "b6ad6bdb5bf5a8f4977cbf89f610aebc213ec6cf",
+        "rev": "5a5a1eaf85d6a5a1a05f0307ac6b1799572391c1",
         "type": "github"
       },
       "original": {
         "owner": "logos-blockchain",
         "repo": "logos-blockchain",
-        "rev": "b6ad6bdb5bf5a8f4977cbf89f610aebc213ec6cf",
+        "rev": "5a5a1eaf85d6a5a1a05f0307ac6b1799572391c1",
         "type": "github"
       }
     },
     "logos-blockchain-circuits": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "circomlib": "circomlib",
+        "logos-blockchain-rapidsnark": "logos-blockchain-rapidsnark",
+        "logos-nix": "logos-nix",
+        "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1788878036,
-        "narHash": "sha256-wL5m64kEcQE+CFYXLrUxbcOlqicBfSx+f/3i8fkBy1I=",
+        "lastModified": 1795701827,
+        "narHash": "sha256-fl8XYl9HtfTfUEd6yZnZkWQv+3Lqsc72d6A0lNORJ0w=",
         "owner": "logos-blockchain",
         "repo": "logos-blockchain-circuits",
-        "rev": "ebf7ddf5b5b625ef4ea7c803171c670beebd05ef",
+        "rev": "d10d512253fe7d6a00d5eaeebb6d5d53d6542f63",
         "type": "github"
       },
       "original": {
         "owner": "logos-blockchain",
-        "ref": "v0.5.7",
+        "ref": "v0.8.0-rc.1+putxos.2",
         "repo": "logos-blockchain-circuits",
+        "type": "github"
+      }
+    },
+    "logos-blockchain-rapidsnark": {
+      "inputs": {
+        "ffiasm": "ffiasm",
+        "json": "json",
+        "logos-nix": [
+          "logos-blockchain",
+          "logos-blockchain-circuits",
+          "logos-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794438373,
+        "narHash": "sha256-muaxJJoWjPa5dsVXb6/yoOtToiM3o+mm0RrEPGLGwFU=",
+        "owner": "logos-blockchain",
+        "repo": "logos-blockchain-rapidsnark",
+        "rev": "e2a02a02032709aafe7fc12100dcb322b850e2b5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "logos-blockchain",
+        "ref": "v0.0.8-logos.1-rc.5",
+        "repo": "logos-blockchain-rapidsnark",
         "type": "github"
       }
     },
@@ -337,7 +416,7 @@
     },
     "logos-container_2": {
       "inputs": {
-        "logos-nix": "logos-nix_10",
+        "logos-nix": "logos-nix_11",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -399,7 +478,7 @@
     },
     "logos-container_4": {
       "inputs": {
-        "logos-nix": "logos-nix_41",
+        "logos-nix": "logos-nix_42",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -499,7 +578,7 @@
     },
     "logos-container_7": {
       "inputs": {
-        "logos-nix": "logos-nix_57",
+        "logos-nix": "logos-nix_58",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -573,7 +652,7 @@
     },
     "logos-container_9": {
       "inputs": {
-        "logos-nix": "logos-nix_88",
+        "logos-nix": "logos-nix_89",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -757,7 +836,7 @@
     "logos-cpp-sdk_2": {
       "inputs": {
         "logos-lidl": "logos-lidl_6",
-        "logos-nix": "logos-nix_8",
+        "logos-nix": "logos-nix_9",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -788,7 +867,7 @@
     "logos-cpp-sdk_3": {
       "inputs": {
         "logos-lidl": "logos-lidl_7",
-        "logos-nix": "logos-nix_14",
+        "logos-nix": "logos-nix_15",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -864,7 +943,7 @@
     "logos-cpp-sdk_5": {
       "inputs": {
         "logos-lidl": "logos-lidl_16",
-        "logos-nix": "logos-nix_44",
+        "logos-nix": "logos-nix_45",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -901,7 +980,7 @@
     "logos-cpp-sdk_6": {
       "inputs": {
         "logos-lidl": "logos-lidl_21",
-        "logos-nix": "logos-nix_55",
+        "logos-nix": "logos-nix_56",
         "logos-protocol": "logos-protocol_10",
         "nixpkgs": [
           "logos-module-builder",
@@ -932,7 +1011,7 @@
     "logos-cpp-sdk_7": {
       "inputs": {
         "logos-lidl": "logos-lidl_22",
-        "logos-nix": "logos-nix_61",
+        "logos-nix": "logos-nix_62",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -1024,7 +1103,7 @@
     "logos-cpp-sdk_9": {
       "inputs": {
         "logos-lidl": "logos-lidl_31",
-        "logos-nix": "logos-nix_89",
+        "logos-nix": "logos-nix_90",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -1064,7 +1143,7 @@
     },
     "logos-design-system": {
       "inputs": {
-        "logos-nix": "logos-nix",
+        "logos-nix": "logos-nix_2",
         "nix-bundle-appimage": "nix-bundle-appimage",
         "nix-bundle-dir": "nix-bundle-dir",
         "nix-bundle-macos-app": "nix-bundle-macos-app",
@@ -1091,7 +1170,7 @@
     },
     "logos-design-system_2": {
       "inputs": {
-        "logos-nix": "logos-nix_15",
+        "logos-nix": "logos-nix_16",
         "nix-bundle-appimage": "nix-bundle-appimage_2",
         "nix-bundle-dir": "nix-bundle-dir_2",
         "nix-bundle-macos-app": "nix-bundle-macos-app_2",
@@ -1122,7 +1201,7 @@
     },
     "logos-design-system_3": {
       "inputs": {
-        "logos-nix": "logos-nix_45",
+        "logos-nix": "logos-nix_46",
         "nix-bundle-appimage": "nix-bundle-appimage_4",
         "nix-bundle-dir": "nix-bundle-dir_7",
         "nix-bundle-macos-app": "nix-bundle-macos-app_3",
@@ -1153,7 +1232,7 @@
     },
     "logos-design-system_4": {
       "inputs": {
-        "logos-nix": "logos-nix_62",
+        "logos-nix": "logos-nix_63",
         "nix-bundle-appimage": "nix-bundle-appimage_5",
         "nix-bundle-dir": "nix-bundle-dir_8",
         "nix-bundle-macos-app": "nix-bundle-macos-app_4",
@@ -1200,7 +1279,7 @@
         "logos-module": "logos-module_11",
         "logos-module-loader": "logos-module-loader_2",
         "logos-modules-state-module": "logos-modules-state-module",
-        "logos-nix": "logos-nix_121",
+        "logos-nix": "logos-nix_122",
         "logos-package-manager": "logos-package-manager_5",
         "logos-plugin-qt": [
           "logos-module-builder",
@@ -1245,7 +1324,7 @@
         "logos-cpp-sdk": "logos-cpp-sdk_9",
         "logos-module": "logos-module_23",
         "logos-module-loader": "logos-module-loader_4",
-        "logos-nix": "logos-nix_92",
+        "logos-nix": "logos-nix_93",
         "logos-package-manager": "logos-package-manager_3",
         "logos-plugin-qt": "logos-plugin-qt_12",
         "logos-protocol": "logos-protocol_15",
@@ -2939,7 +3018,7 @@
     },
     "logos-module": {
       "inputs": {
-        "logos-nix": "logos-nix_2",
+        "logos-nix": "logos-nix_3",
         "nixpkgs": [
           "logos-module-builder",
           "logos-module",
@@ -2966,7 +3045,7 @@
         "logos-cpp-sdk": "logos-cpp-sdk",
         "logos-design-system": "logos-design-system",
         "logos-module": "logos-module",
-        "logos-nix": "logos-nix_3",
+        "logos-nix": "logos-nix_4",
         "logos-plugin-core": "logos-plugin-core",
         "logos-plugin-qt": "logos-plugin-qt",
         "logos-protocol": "logos-protocol",
@@ -3005,7 +3084,7 @@
         "logos-cpp-sdk": "logos-cpp-sdk_3",
         "logos-design-system": "logos-design-system_2",
         "logos-module": "logos-module_5",
-        "logos-nix": "logos-nix_17",
+        "logos-nix": "logos-nix_18",
         "logos-plugin-core": "logos-plugin-core_2",
         "logos-plugin-qt": "logos-plugin-qt_2",
         "logos-protocol": "logos-protocol_3",
@@ -3052,7 +3131,7 @@
         "logos-cpp-sdk": "logos-cpp-sdk_5",
         "logos-design-system": "logos-design-system_3",
         "logos-module": "logos-module_12",
-        "logos-nix": "logos-nix_47",
+        "logos-nix": "logos-nix_48",
         "logos-plugin-core": "logos-plugin-core_3",
         "logos-plugin-qt": "logos-plugin-qt_6",
         "logos-protocol": "logos-protocol_8",
@@ -3094,7 +3173,7 @@
         "logos-cpp-sdk": "logos-cpp-sdk_7",
         "logos-design-system": "logos-design-system_4",
         "logos-module": "logos-module_17",
-        "logos-nix": "logos-nix_64",
+        "logos-nix": "logos-nix_65",
         "logos-plugin-core": "logos-plugin-core_4",
         "logos-plugin-qt": "logos-plugin-qt_8",
         "logos-protocol": "logos-protocol_11",
@@ -3147,7 +3226,7 @@
     "logos-module-loader": {
       "inputs": {
         "logos-container": "logos-container_3",
-        "logos-nix": "logos-nix_12",
+        "logos-nix": "logos-nix_13",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3175,7 +3254,7 @@
     "logos-module-loader_2": {
       "inputs": {
         "logos-container": "logos-container_5",
-        "logos-nix": "logos-nix_43",
+        "logos-nix": "logos-nix_44",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3202,7 +3281,7 @@
     "logos-module-loader_3": {
       "inputs": {
         "logos-container": "logos-container_8",
-        "logos-nix": "logos-nix_59",
+        "logos-nix": "logos-nix_60",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3234,7 +3313,7 @@
     "logos-module-loader_4": {
       "inputs": {
         "logos-container": "logos-container_10",
-        "logos-nix": "logos-nix_91",
+        "logos-nix": "logos-nix_92",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3264,7 +3343,7 @@
     },
     "logos-module_10": {
       "inputs": {
-        "logos-nix": "logos-nix_28",
+        "logos-nix": "logos-nix_29",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3294,7 +3373,7 @@
     },
     "logos-module_11": {
       "inputs": {
-        "logos-nix": "logos-nix_42",
+        "logos-nix": "logos-nix_43",
         "logos-package": "logos-package_4",
         "nixpkgs": [
           "logos-module-builder",
@@ -3321,7 +3400,7 @@
     },
     "logos-module_12": {
       "inputs": {
-        "logos-nix": "logos-nix_46",
+        "logos-nix": "logos-nix_47",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3349,7 +3428,7 @@
     },
     "logos-module_13": {
       "inputs": {
-        "logos-nix": "logos-nix_48",
+        "logos-nix": "logos-nix_49",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3378,7 +3457,7 @@
     },
     "logos-module_14": {
       "inputs": {
-        "logos-nix": "logos-nix_50",
+        "logos-nix": "logos-nix_51",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3407,7 +3486,7 @@
     },
     "logos-module_15": {
       "inputs": {
-        "logos-nix": "logos-nix_54",
+        "logos-nix": "logos-nix_55",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3437,7 +3516,7 @@
     },
     "logos-module_16": {
       "inputs": {
-        "logos-nix": "logos-nix_58",
+        "logos-nix": "logos-nix_59",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3468,7 +3547,7 @@
     },
     "logos-module_17": {
       "inputs": {
-        "logos-nix": "logos-nix_63",
+        "logos-nix": "logos-nix_64",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3500,7 +3579,7 @@
     },
     "logos-module_18": {
       "inputs": {
-        "logos-nix": "logos-nix_65",
+        "logos-nix": "logos-nix_66",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3533,7 +3612,7 @@
     },
     "logos-module_19": {
       "inputs": {
-        "logos-nix": "logos-nix_67",
+        "logos-nix": "logos-nix_68",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3566,7 +3645,7 @@
     },
     "logos-module_2": {
       "inputs": {
-        "logos-nix": "logos-nix_4",
+        "logos-nix": "logos-nix_5",
         "nixpkgs": [
           "logos-module-builder",
           "logos-plugin-core",
@@ -3591,7 +3670,7 @@
     },
     "logos-module_20": {
       "inputs": {
-        "logos-nix": "logos-nix_71",
+        "logos-nix": "logos-nix_72",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3625,7 +3704,7 @@
     },
     "logos-module_21": {
       "inputs": {
-        "logos-nix": "logos-nix_73",
+        "logos-nix": "logos-nix_74",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3659,7 +3738,7 @@
     },
     "logos-module_22": {
       "inputs": {
-        "logos-nix": "logos-nix_75",
+        "logos-nix": "logos-nix_76",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3693,7 +3772,7 @@
     },
     "logos-module_23": {
       "inputs": {
-        "logos-nix": "logos-nix_90",
+        "logos-nix": "logos-nix_91",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3723,7 +3802,7 @@
     },
     "logos-module_24": {
       "inputs": {
-        "logos-nix": "logos-nix_98",
+        "logos-nix": "logos-nix_99",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3754,7 +3833,7 @@
     },
     "logos-module_25": {
       "inputs": {
-        "logos-nix": "logos-nix_103",
+        "logos-nix": "logos-nix_104",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3784,7 +3863,7 @@
     },
     "logos-module_26": {
       "inputs": {
-        "logos-nix": "logos-nix_106",
+        "logos-nix": "logos-nix_107",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3814,7 +3893,7 @@
     },
     "logos-module_27": {
       "inputs": {
-        "logos-nix": "logos-nix_108",
+        "logos-nix": "logos-nix_109",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3844,7 +3923,7 @@
     },
     "logos-module_28": {
       "inputs": {
-        "logos-nix": "logos-nix_130",
+        "logos-nix": "logos-nix_131",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3870,7 +3949,7 @@
     },
     "logos-module_29": {
       "inputs": {
-        "logos-nix": "logos-nix_135",
+        "logos-nix": "logos-nix_136",
         "nixpkgs": [
           "logos-module-builder",
           "logos-test-framework",
@@ -3896,7 +3975,7 @@
     },
     "logos-module_3": {
       "inputs": {
-        "logos-nix": "logos-nix_6",
+        "logos-nix": "logos-nix_7",
         "nixpkgs": [
           "logos-module-builder",
           "logos-plugin-qt",
@@ -3921,7 +4000,7 @@
     },
     "logos-module_30": {
       "inputs": {
-        "logos-nix": "logos-nix_137",
+        "logos-nix": "logos-nix_138",
         "nixpkgs": [
           "logos-module-builder",
           "logos-view-module-runtime",
@@ -3947,7 +4026,7 @@
     },
     "logos-module_4": {
       "inputs": {
-        "logos-nix": "logos-nix_11",
+        "logos-nix": "logos-nix_12",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -3974,7 +4053,7 @@
     },
     "logos-module_5": {
       "inputs": {
-        "logos-nix": "logos-nix_16",
+        "logos-nix": "logos-nix_17",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -4002,7 +4081,7 @@
     },
     "logos-module_6": {
       "inputs": {
-        "logos-nix": "logos-nix_18",
+        "logos-nix": "logos-nix_19",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -4031,7 +4110,7 @@
     },
     "logos-module_7": {
       "inputs": {
-        "logos-nix": "logos-nix_20",
+        "logos-nix": "logos-nix_21",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -4060,7 +4139,7 @@
     },
     "logos-module_8": {
       "inputs": {
-        "logos-nix": "logos-nix_24",
+        "logos-nix": "logos-nix_25",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -4090,7 +4169,7 @@
     },
     "logos-module_9": {
       "inputs": {
-        "logos-nix": "logos-nix_26",
+        "logos-nix": "logos-nix_27",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -4138,15 +4217,15 @@
     },
     "logos-nix": {
       "inputs": {
-        "nixpkgs": "nixpkgs_4",
+        "nixpkgs": "nixpkgs",
         "nixpkgs-windows": "nixpkgs-windows"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1789054121,
+        "narHash": "sha256-EOG96lY4KnZadh2lczZFMPnfPP9tWXdWt1p1CP8Gvww=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "7c1eb8bc390546f32aaf134866a1c7db8e9311cc",
         "type": "github"
       },
       "original": {
@@ -4218,11 +4297,11 @@
         "nixpkgs-windows": "nixpkgs-windows_96"
       },
       "locked": {
-        "lastModified": 1786729772,
-        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -4237,11 +4316,11 @@
         "nixpkgs-windows": "nixpkgs-windows_97"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1786729772,
+        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
         "type": "github"
       },
       "original": {
@@ -4252,14 +4331,15 @@
     },
     "logos-nix_104": {
       "inputs": {
-        "nixpkgs": "nixpkgs_107"
+        "nixpkgs": "nixpkgs_107",
+        "nixpkgs-windows": "nixpkgs-windows_98"
       },
       "locked": {
-        "lastModified": 1773955630,
-        "narHash": "sha256-KqzMoWYIVp2xMgphs7v02T/BE54RKMFxpdC2duhJKG0=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "0e9e6d66ab8eb34f59e45ed448f7dc29130feb88",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -4270,15 +4350,14 @@
     },
     "logos-nix_105": {
       "inputs": {
-        "nixpkgs": "nixpkgs_108",
-        "nixpkgs-windows": "nixpkgs-windows_98"
+        "nixpkgs": "nixpkgs_108"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1773955630,
+        "narHash": "sha256-KqzMoWYIVp2xMgphs7v02T/BE54RKMFxpdC2duhJKG0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "0e9e6d66ab8eb34f59e45ed448f7dc29130feb88",
         "type": "github"
       },
       "original": {
@@ -4479,14 +4558,15 @@
     },
     "logos-nix_115": {
       "inputs": {
-        "nixpkgs": "nixpkgs_118"
+        "nixpkgs": "nixpkgs_118",
+        "nixpkgs-windows": "nixpkgs-windows_108"
       },
       "locked": {
-        "lastModified": 1773955630,
-        "narHash": "sha256-KqzMoWYIVp2xMgphs7v02T/BE54RKMFxpdC2duhJKG0=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "0e9e6d66ab8eb34f59e45ed448f7dc29130feb88",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -4515,15 +4595,14 @@
     },
     "logos-nix_117": {
       "inputs": {
-        "nixpkgs": "nixpkgs_120",
-        "nixpkgs-windows": "nixpkgs-windows_108"
+        "nixpkgs": "nixpkgs_120"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1773955630,
+        "narHash": "sha256-KqzMoWYIVp2xMgphs7v02T/BE54RKMFxpdC2duhJKG0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "0e9e6d66ab8eb34f59e45ed448f7dc29130feb88",
         "type": "github"
       },
       "original": {
@@ -4614,11 +4693,11 @@
         "nixpkgs-windows": "nixpkgs-windows_112"
       },
       "locked": {
-        "lastModified": 1786729772,
-        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -4652,11 +4731,11 @@
         "nixpkgs-windows": "nixpkgs-windows_114"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1786729772,
+        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
         "type": "github"
       },
       "original": {
@@ -4667,43 +4746,7 @@
     },
     "logos-nix_124": {
       "inputs": {
-        "nixpkgs": "nixpkgs_127"
-      },
-      "locked": {
-        "lastModified": 1774455309,
-        "narHash": "sha256-3AN7aFnArdysrbQQ2UskWzjNSFADb4hDCsnx69Fa0ng=",
-        "owner": "logos-co",
-        "repo": "logos-nix",
-        "rev": "e637a1f5e871244d1c2df1e3c52a067f2eb406f2",
-        "type": "github"
-      },
-      "original": {
-        "owner": "logos-co",
-        "repo": "logos-nix",
-        "type": "github"
-      }
-    },
-    "logos-nix_125": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_128"
-      },
-      "locked": {
-        "lastModified": 1773955630,
-        "narHash": "sha256-KqzMoWYIVp2xMgphs7v02T/BE54RKMFxpdC2duhJKG0=",
-        "owner": "logos-co",
-        "repo": "logos-nix",
-        "rev": "0e9e6d66ab8eb34f59e45ed448f7dc29130feb88",
-        "type": "github"
-      },
-      "original": {
-        "owner": "logos-co",
-        "repo": "logos-nix",
-        "type": "github"
-      }
-    },
-    "logos-nix_126": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_129",
+        "nixpkgs": "nixpkgs_127",
         "nixpkgs-windows": "nixpkgs-windows_115"
       },
       "locked": {
@@ -4720,10 +4763,65 @@
         "type": "github"
       }
     },
+    "logos-nix_125": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_128"
+      },
+      "locked": {
+        "lastModified": 1774455309,
+        "narHash": "sha256-3AN7aFnArdysrbQQ2UskWzjNSFADb4hDCsnx69Fa0ng=",
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "rev": "e637a1f5e871244d1c2df1e3c52a067f2eb406f2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "type": "github"
+      }
+    },
+    "logos-nix_126": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_129"
+      },
+      "locked": {
+        "lastModified": 1773955630,
+        "narHash": "sha256-KqzMoWYIVp2xMgphs7v02T/BE54RKMFxpdC2duhJKG0=",
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "rev": "0e9e6d66ab8eb34f59e45ed448f7dc29130feb88",
+        "type": "github"
+      },
+      "original": {
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "type": "github"
+      }
+    },
     "logos-nix_127": {
       "inputs": {
         "nixpkgs": "nixpkgs_130",
         "nixpkgs-windows": "nixpkgs-windows_116"
+      },
+      "locked": {
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "type": "github"
+      },
+      "original": {
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "type": "github"
+      }
+    },
+    "logos-nix_128": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_131",
+        "nixpkgs-windows": "nixpkgs-windows_117"
       },
       "locked": {
         "lastModified": 1788889549,
@@ -4739,10 +4837,10 @@
         "type": "github"
       }
     },
-    "logos-nix_128": {
+    "logos-nix_129": {
       "inputs": {
-        "nixpkgs": "nixpkgs_131",
-        "nixpkgs-windows": "nixpkgs-windows_117"
+        "nixpkgs": "nixpkgs_132",
+        "nixpkgs-windows": "nixpkgs-windows_118"
       },
       "locked": {
         "lastModified": 1786399295,
@@ -4750,25 +4848,6 @@
         "owner": "logos-co",
         "repo": "logos-nix",
         "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
-        "type": "github"
-      },
-      "original": {
-        "owner": "logos-co",
-        "repo": "logos-nix",
-        "type": "github"
-      }
-    },
-    "logos-nix_129": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_132",
-        "nixpkgs-windows": "nixpkgs-windows_118"
-      },
-      "locked": {
-        "lastModified": 1786729772,
-        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
-        "owner": "logos-co",
-        "repo": "logos-nix",
-        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
         "type": "github"
       },
       "original": {
@@ -4783,11 +4862,11 @@
         "nixpkgs-windows": "nixpkgs-windows_13"
       },
       "locked": {
-        "lastModified": 1786729772,
-        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -4802,11 +4881,11 @@
         "nixpkgs-windows": "nixpkgs-windows_119"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1786729772,
+        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
         "type": "github"
       },
       "original": {
@@ -4855,7 +4934,26 @@
     },
     "logos-nix_133": {
       "inputs": {
-        "nixpkgs": "nixpkgs_136"
+        "nixpkgs": "nixpkgs_136",
+        "nixpkgs-windows": "nixpkgs-windows_122"
+      },
+      "locked": {
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "type": "github"
+      },
+      "original": {
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "type": "github"
+      }
+    },
+    "logos-nix_134": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_137"
       },
       "locked": {
         "lastModified": 1773955630,
@@ -4871,10 +4969,10 @@
         "type": "github"
       }
     },
-    "logos-nix_134": {
+    "logos-nix_135": {
       "inputs": {
-        "nixpkgs": "nixpkgs_137",
-        "nixpkgs-windows": "nixpkgs-windows_122"
+        "nixpkgs": "nixpkgs_138",
+        "nixpkgs-windows": "nixpkgs-windows_123"
       },
       "locked": {
         "lastModified": 1789054121,
@@ -4882,25 +4980,6 @@
         "owner": "logos-co",
         "repo": "logos-nix",
         "rev": "7c1eb8bc390546f32aaf134866a1c7db8e9311cc",
-        "type": "github"
-      },
-      "original": {
-        "owner": "logos-co",
-        "repo": "logos-nix",
-        "type": "github"
-      }
-    },
-    "logos-nix_135": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_138",
-        "nixpkgs-windows": "nixpkgs-windows_123"
-      },
-      "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
-        "owner": "logos-co",
-        "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -4991,11 +5070,11 @@
         "nixpkgs-windows": "nixpkgs-windows_14"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1786729772,
+        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
         "type": "github"
       },
       "original": {
@@ -5029,6 +5108,25 @@
         "nixpkgs-windows": "nixpkgs-windows_129"
       },
       "locked": {
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "type": "github"
+      },
+      "original": {
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "type": "github"
+      }
+    },
+    "logos-nix_142": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_145",
+        "nixpkgs-windows": "nixpkgs-windows_130"
+      },
+      "locked": {
         "lastModified": 1789054121,
         "narHash": "sha256-EOG96lY4KnZadh2lczZFMPnfPP9tWXdWt1p1CP8Gvww=",
         "owner": "logos-co",
@@ -5042,10 +5140,10 @@
         "type": "github"
       }
     },
-    "logos-nix_142": {
+    "logos-nix_143": {
       "inputs": {
-        "nixpkgs": "nixpkgs_145",
-        "nixpkgs-windows": "nixpkgs-windows_130"
+        "nixpkgs": "nixpkgs_146",
+        "nixpkgs-windows": "nixpkgs-windows_131"
       },
       "locked": {
         "lastModified": 1786729772,
@@ -5061,10 +5159,10 @@
         "type": "github"
       }
     },
-    "logos-nix_143": {
+    "logos-nix_144": {
       "inputs": {
-        "nixpkgs": "nixpkgs_146",
-        "nixpkgs-windows": "nixpkgs-windows_131"
+        "nixpkgs": "nixpkgs_147",
+        "nixpkgs-windows": "nixpkgs-windows_132"
       },
       "locked": {
         "lastModified": 1786399295,
@@ -5080,9 +5178,9 @@
         "type": "github"
       }
     },
-    "logos-nix_144": {
+    "logos-nix_145": {
       "inputs": {
-        "nixpkgs": "nixpkgs_147"
+        "nixpkgs": "nixpkgs_148"
       },
       "locked": {
         "lastModified": 1774455309,
@@ -5098,9 +5196,9 @@
         "type": "github"
       }
     },
-    "logos-nix_145": {
+    "logos-nix_146": {
       "inputs": {
-        "nixpkgs": "nixpkgs_148"
+        "nixpkgs": "nixpkgs_149"
       },
       "locked": {
         "lastModified": 1773955630,
@@ -5116,10 +5214,10 @@
         "type": "github"
       }
     },
-    "logos-nix_146": {
+    "logos-nix_147": {
       "inputs": {
-        "nixpkgs": "nixpkgs_149",
-        "nixpkgs-windows": "nixpkgs-windows_132"
+        "nixpkgs": "nixpkgs_150",
+        "nixpkgs-windows": "nixpkgs-windows_133"
       },
       "locked": {
         "lastModified": 1786399295,
@@ -5179,11 +5277,11 @@
         "nixpkgs-windows": "nixpkgs-windows_17"
       },
       "locked": {
-        "lastModified": 1786729772,
-        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -5198,11 +5296,11 @@
         "nixpkgs-windows": "nixpkgs-windows_18"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1786729772,
+        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
         "type": "github"
       },
       "original": {
@@ -5445,11 +5543,11 @@
         "nixpkgs-windows": "nixpkgs-windows_3"
       },
       "locked": {
-        "lastModified": 1789054121,
-        "narHash": "sha256-EOG96lY4KnZadh2lczZFMPnfPP9tWXdWt1p1CP8Gvww=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "7c1eb8bc390546f32aaf134866a1c7db8e9311cc",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -5502,11 +5600,11 @@
         "nixpkgs-windows": "nixpkgs-windows_32"
       },
       "locked": {
-        "lastModified": 1786729772,
-        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -5540,6 +5638,25 @@
         "nixpkgs-windows": "nixpkgs-windows_34"
       },
       "locked": {
+        "lastModified": 1786729772,
+        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
+        "type": "github"
+      },
+      "original": {
+        "owner": "logos-co",
+        "repo": "logos-nix",
+        "type": "github"
+      }
+    },
+    "logos-nix_35": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_38",
+        "nixpkgs-windows": "nixpkgs-windows_35"
+      },
+      "locked": {
         "lastModified": 1786399295,
         "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
@@ -5553,9 +5670,9 @@
         "type": "github"
       }
     },
-    "logos-nix_35": {
+    "logos-nix_36": {
       "inputs": {
-        "nixpkgs": "nixpkgs_38"
+        "nixpkgs": "nixpkgs_39"
       },
       "locked": {
         "lastModified": 1774455309,
@@ -5571,9 +5688,9 @@
         "type": "github"
       }
     },
-    "logos-nix_36": {
+    "logos-nix_37": {
       "inputs": {
-        "nixpkgs": "nixpkgs_39"
+        "nixpkgs": "nixpkgs_40"
       },
       "locked": {
         "lastModified": 1773955630,
@@ -5581,25 +5698,6 @@
         "owner": "logos-co",
         "repo": "logos-nix",
         "rev": "0e9e6d66ab8eb34f59e45ed448f7dc29130feb88",
-        "type": "github"
-      },
-      "original": {
-        "owner": "logos-co",
-        "repo": "logos-nix",
-        "type": "github"
-      }
-    },
-    "logos-nix_37": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_40",
-        "nixpkgs-windows": "nixpkgs-windows_35"
-      },
-      "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
-        "owner": "logos-co",
-        "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -5652,11 +5750,11 @@
         "nixpkgs-windows": "nixpkgs-windows_4"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1789054121,
+        "narHash": "sha256-EOG96lY4KnZadh2lczZFMPnfPP9tWXdWt1p1CP8Gvww=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "7c1eb8bc390546f32aaf134866a1c7db8e9311cc",
         "type": "github"
       },
       "original": {
@@ -6089,11 +6187,11 @@
         "nixpkgs-windows": "nixpkgs-windows_58"
       },
       "locked": {
-        "lastModified": 1786729772,
-        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -6108,11 +6206,11 @@
         "nixpkgs-windows": "nixpkgs-windows_59"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1786729772,
+        "narHash": "sha256-7qE/hchFHmaCxoFCI4dtCqv2eHyL6VttgedTas41Lgs=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "f55bf91b8a723ee5c27c39c773b034255538d280",
         "type": "github"
       },
       "original": {
@@ -6279,11 +6377,11 @@
         "nixpkgs-windows": "nixpkgs-windows_7"
       },
       "locked": {
-        "lastModified": 1788889549,
-        "narHash": "sha256-7HylwQZ9ywzlwAqwBboJJkV0r4RhRvnLatQR+Yv8sdE=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "30285b1025f053b0adca39a6a5c94f93df0619e2",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -6488,11 +6586,11 @@
         "nixpkgs-windows": "nixpkgs-windows_8"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1788889549,
+        "narHash": "sha256-7HylwQZ9ywzlwAqwBboJJkV0r4RhRvnLatQR+Yv8sdE=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "30285b1025f053b0adca39a6a5c94f93df0619e2",
         "type": "github"
       },
       "original": {
@@ -6541,14 +6639,15 @@
     },
     "logos-nix_82": {
       "inputs": {
-        "nixpkgs": "nixpkgs_85"
+        "nixpkgs": "nixpkgs_85",
+        "nixpkgs-windows": "nixpkgs-windows_80"
       },
       "locked": {
-        "lastModified": 1773955630,
-        "narHash": "sha256-KqzMoWYIVp2xMgphs7v02T/BE54RKMFxpdC2duhJKG0=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "0e9e6d66ab8eb34f59e45ed448f7dc29130feb88",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -6577,15 +6676,14 @@
     },
     "logos-nix_84": {
       "inputs": {
-        "nixpkgs": "nixpkgs_87",
-        "nixpkgs-windows": "nixpkgs-windows_80"
+        "nixpkgs": "nixpkgs_87"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1773955630,
+        "narHash": "sha256-KqzMoWYIVp2xMgphs7v02T/BE54RKMFxpdC2duhJKG0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "0e9e6d66ab8eb34f59e45ed448f7dc29130feb88",
         "type": "github"
       },
       "original": {
@@ -6805,14 +6903,15 @@
     },
     "logos-nix_95": {
       "inputs": {
-        "nixpkgs": "nixpkgs_98"
+        "nixpkgs": "nixpkgs_98",
+        "nixpkgs-windows": "nixpkgs-windows_91"
       },
       "locked": {
-        "lastModified": 1773955630,
-        "narHash": "sha256-KqzMoWYIVp2xMgphs7v02T/BE54RKMFxpdC2duhJKG0=",
+        "lastModified": 1786399295,
+        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "0e9e6d66ab8eb34f59e45ed448f7dc29130feb88",
+        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
         "type": "github"
       },
       "original": {
@@ -6841,15 +6940,14 @@
     },
     "logos-nix_97": {
       "inputs": {
-        "nixpkgs": "nixpkgs_100",
-        "nixpkgs-windows": "nixpkgs-windows_91"
+        "nixpkgs": "nixpkgs_100"
       },
       "locked": {
-        "lastModified": 1786399295,
-        "narHash": "sha256-Bl1A0UgsIXioZw5uEW8Jl5u7FfZcFMnpYlpsdezFwK0=",
+        "lastModified": 1773955630,
+        "narHash": "sha256-KqzMoWYIVp2xMgphs7v02T/BE54RKMFxpdC2duhJKG0=",
         "owner": "logos-co",
         "repo": "logos-nix",
-        "rev": "6e0f4a7120fced10829b0b3a698ff619a11d4605",
+        "rev": "0e9e6d66ab8eb34f59e45ed448f7dc29130feb88",
         "type": "github"
       },
       "original": {
@@ -6898,7 +6996,7 @@
     },
     "logos-package": {
       "inputs": {
-        "logos-nix": "logos-nix_30",
+        "logos-nix": "logos-nix_31",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -6927,7 +7025,7 @@
     },
     "logos-package-manager": {
       "inputs": {
-        "logos-nix": "logos-nix_33",
+        "logos-nix": "logos-nix_34",
         "logos-package": "logos-package_2",
         "nix-bundle-appimage": "nix-bundle-appimage_3",
         "nix-bundle-dir": "nix-bundle-dir_5",
@@ -6959,7 +7057,7 @@
     },
     "logos-package-manager_2": {
       "inputs": {
-        "logos-nix": "logos-nix_80",
+        "logos-nix": "logos-nix_81",
         "logos-package": "logos-package_6",
         "nix-bundle-appimage": "nix-bundle-appimage_6",
         "nix-bundle-dir": "nix-bundle-dir_11",
@@ -6995,7 +7093,7 @@
     },
     "logos-package-manager_3": {
       "inputs": {
-        "logos-nix": "logos-nix_93",
+        "logos-nix": "logos-nix_94",
         "logos-package": "logos-package_8",
         "nix-bundle-appimage": "nix-bundle-appimage_7",
         "nix-bundle-dir": "nix-bundle-dir_14",
@@ -7028,7 +7126,7 @@
     },
     "logos-package-manager_4": {
       "inputs": {
-        "logos-nix": "logos-nix_113",
+        "logos-nix": "logos-nix_114",
         "logos-package": "logos-package_10",
         "nix-bundle-appimage": "nix-bundle-appimage_8",
         "nix-bundle-dir": "nix-bundle-dir_17",
@@ -7060,7 +7158,7 @@
     },
     "logos-package-manager_5": {
       "inputs": {
-        "logos-nix": "logos-nix_122",
+        "logos-nix": "logos-nix_123",
         "logos-package": "logos-package_12",
         "nix-bundle-appimage": "nix-bundle-appimage_9",
         "nix-bundle-dir": "nix-bundle-dir_20",
@@ -7089,7 +7187,7 @@
     },
     "logos-package-manager_6": {
       "inputs": {
-        "logos-nix": "logos-nix_142",
+        "logos-nix": "logos-nix_143",
         "logos-package": "logos-package_14",
         "nix-bundle-appimage": "nix-bundle-appimage_10",
         "nix-bundle-dir": "nix-bundle-dir_23",
@@ -7117,7 +7215,7 @@
     },
     "logos-package_10": {
       "inputs": {
-        "logos-nix": "logos-nix_114",
+        "logos-nix": "logos-nix_115",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7147,7 +7245,7 @@
     },
     "logos-package_11": {
       "inputs": {
-        "logos-nix": "logos-nix_119",
+        "logos-nix": "logos-nix_120",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7177,7 +7275,7 @@
     },
     "logos-package_12": {
       "inputs": {
-        "logos-nix": "logos-nix_123",
+        "logos-nix": "logos-nix_124",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7204,7 +7302,7 @@
     },
     "logos-package_13": {
       "inputs": {
-        "logos-nix": "logos-nix_139",
+        "logos-nix": "logos-nix_140",
         "nixpkgs": [
           "logos-module-builder",
           "nix-bundle-lgx",
@@ -7229,7 +7327,7 @@
     },
     "logos-package_14": {
       "inputs": {
-        "logos-nix": "logos-nix_143",
+        "logos-nix": "logos-nix_144",
         "nixpkgs": [
           "logos-module-builder",
           "nix-bundle-logos-module-install",
@@ -7255,7 +7353,7 @@
     },
     "logos-package_2": {
       "inputs": {
-        "logos-nix": "logos-nix_34",
+        "logos-nix": "logos-nix_35",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7285,7 +7383,7 @@
     },
     "logos-package_3": {
       "inputs": {
-        "logos-nix": "logos-nix_39",
+        "logos-nix": "logos-nix_40",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7348,7 +7446,7 @@
     },
     "logos-package_5": {
       "inputs": {
-        "logos-nix": "logos-nix_77",
+        "logos-nix": "logos-nix_78",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7381,7 +7479,7 @@
     },
     "logos-package_6": {
       "inputs": {
-        "logos-nix": "logos-nix_81",
+        "logos-nix": "logos-nix_82",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7415,7 +7513,7 @@
     },
     "logos-package_7": {
       "inputs": {
-        "logos-nix": "logos-nix_86",
+        "logos-nix": "logos-nix_87",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7449,7 +7547,7 @@
     },
     "logos-package_8": {
       "inputs": {
-        "logos-nix": "logos-nix_94",
+        "logos-nix": "logos-nix_95",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7480,7 +7578,7 @@
     },
     "logos-package_9": {
       "inputs": {
-        "logos-nix": "logos-nix_110",
+        "logos-nix": "logos-nix_111",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7511,7 +7609,7 @@
       "inputs": {
         "logos-lidl": "logos-lidl_2",
         "logos-module": "logos-module_2",
-        "logos-nix": "logos-nix_5",
+        "logos-nix": "logos-nix_6",
         "logos-protocol": [
           "logos-module-builder",
           "logos-protocol"
@@ -7541,7 +7639,7 @@
       "inputs": {
         "logos-lidl": "logos-lidl_8",
         "logos-module": "logos-module_6",
-        "logos-nix": "logos-nix_19",
+        "logos-nix": "logos-nix_20",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7579,7 +7677,7 @@
       "inputs": {
         "logos-lidl": "logos-lidl_17",
         "logos-module": "logos-module_13",
-        "logos-nix": "logos-nix_49",
+        "logos-nix": "logos-nix_50",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7617,7 +7715,7 @@
       "inputs": {
         "logos-lidl": "logos-lidl_23",
         "logos-module": "logos-module_18",
-        "logos-nix": "logos-nix_66",
+        "logos-nix": "logos-nix_67",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -7999,7 +8097,7 @@
       "inputs": {
         "logos-lidl": "logos-lidl_40",
         "logos-module": "logos-module_28",
-        "logos-nix": "logos-nix_131",
+        "logos-nix": "logos-nix_132",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -8099,7 +8197,7 @@
       "inputs": {
         "logos-lidl": "logos-lidl_9",
         "logos-module": "logos-module_7",
-        "logos-nix": "logos-nix_21",
+        "logos-nix": "logos-nix_22",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -8285,7 +8383,7 @@
       "inputs": {
         "logos-lidl": "logos-lidl_18",
         "logos-module": "logos-module_14",
-        "logos-nix": "logos-nix_51",
+        "logos-nix": "logos-nix_52",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -8379,7 +8477,7 @@
       "inputs": {
         "logos-lidl": "logos-lidl_24",
         "logos-module": "logos-module_19",
-        "logos-nix": "logos-nix_68",
+        "logos-nix": "logos-nix_69",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -8561,7 +8659,7 @@
     },
     "logos-protocol_11": {
       "inputs": {
-        "logos-nix": "logos-nix_69",
+        "logos-nix": "logos-nix_70",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -8726,7 +8824,7 @@
     },
     "logos-protocol_15": {
       "inputs": {
-        "logos-nix": "logos-nix_99",
+        "logos-nix": "logos-nix_100",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -8929,7 +9027,7 @@
     },
     "logos-protocol_20": {
       "inputs": {
-        "logos-nix": "logos-nix_132",
+        "logos-nix": "logos-nix_133",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -9008,7 +9106,7 @@
     },
     "logos-protocol_3": {
       "inputs": {
-        "logos-nix": "logos-nix_22",
+        "logos-nix": "logos-nix_23",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -9182,7 +9280,7 @@
     },
     "logos-protocol_8": {
       "inputs": {
-        "logos-nix": "logos-nix_52",
+        "logos-nix": "logos-nix_53",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -9247,7 +9345,7 @@
     },
     "logos-qt-mcp": {
       "inputs": {
-        "logos-nix": "logos-nix_104",
+        "logos-nix": "logos-nix_105",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -9276,7 +9374,7 @@
     },
     "logos-qt-mcp_2": {
       "inputs": {
-        "logos-nix": "logos-nix_133",
+        "logos-nix": "logos-nix_134",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -9306,7 +9404,7 @@
           "logos-cpp-sdk"
         ],
         "logos-lidl": "logos-lidl_4",
-        "logos-nix": "logos-nix_7",
+        "logos-nix": "logos-nix_8",
         "logos-plugin-qt": [
           "logos-module-builder",
           "logos-plugin-qt"
@@ -9390,7 +9488,7 @@
           "logos-cpp-sdk"
         ],
         "logos-lidl": "logos-lidl_10",
-        "logos-nix": "logos-nix_23",
+        "logos-nix": "logos-nix_24",
         "logos-plugin-qt": "logos-plugin-qt_3",
         "logos-protocol": [
           "logos-module-builder",
@@ -9499,7 +9597,7 @@
           "logos-cpp-sdk"
         ],
         "logos-lidl": "logos-lidl_19",
-        "logos-nix": "logos-nix_53",
+        "logos-nix": "logos-nix_54",
         "logos-plugin-qt": "logos-plugin-qt_7",
         "logos-protocol": [
           "logos-module-builder",
@@ -9549,7 +9647,7 @@
           "logos-cpp-sdk"
         ],
         "logos-lidl": "logos-lidl_25",
-        "logos-nix": "logos-nix_70",
+        "logos-nix": "logos-nix_71",
         "logos-plugin-qt": "logos-plugin-qt_9",
         "logos-protocol": [
           "logos-module-builder",
@@ -9688,7 +9786,7 @@
           "logos-cpp-sdk"
         ],
         "logos-lidl": "logos-lidl_33",
-        "logos-nix": "logos-nix_100",
+        "logos-nix": "logos-nix_101",
         "logos-protocol": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -9793,7 +9891,7 @@
       "inputs": {
         "logos-cpp-sdk": "logos-cpp-sdk_11",
         "logos-lidl": "logos-lidl_39",
-        "logos-nix": "logos-nix_127",
+        "logos-nix": "logos-nix_128",
         "logos-plugin-qt": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -10048,7 +10146,7 @@
           "logos-design-system"
         ],
         "logos-liblogos": "logos-liblogos",
-        "logos-nix": "logos-nix_129",
+        "logos-nix": "logos-nix_130",
         "logos-plugin-qt": "logos-plugin-qt_16",
         "logos-protocol": "logos-protocol_20",
         "logos-qt-mcp": "logos-qt-mcp_2",
@@ -10089,7 +10187,7 @@
           "logos-design-system"
         ],
         "logos-liblogos": "logos-liblogos_2",
-        "logos-nix": "logos-nix_102",
+        "logos-nix": "logos-nix_103",
         "logos-plugin-qt": "logos-plugin-qt_13",
         "logos-protocol": "logos-protocol_16",
         "logos-qt-mcp": "logos-qt-mcp",
@@ -10136,7 +10234,7 @@
           "logos-module-builder",
           "logos-cpp-sdk"
         ],
-        "logos-nix": "logos-nix_25",
+        "logos-nix": "logos-nix_26",
         "logos-plugin-qt": "logos-plugin-qt_4",
         "logos-protocol": "logos-protocol_5",
         "logos-qt-sdk": "logos-qt-sdk_3",
@@ -10179,7 +10277,7 @@
           "logos-module-builder",
           "logos-cpp-sdk"
         ],
-        "logos-nix": "logos-nix_72",
+        "logos-nix": "logos-nix_73",
         "logos-plugin-qt": "logos-plugin-qt_10",
         "logos-protocol": "logos-protocol_12",
         "logos-qt-sdk": "logos-qt-sdk_6",
@@ -10222,7 +10320,7 @@
           "logos-module-builder",
           "logos-cpp-sdk"
         ],
-        "logos-nix": "logos-nix_105",
+        "logos-nix": "logos-nix_106",
         "logos-plugin-qt": "logos-plugin-qt_14",
         "logos-protocol": "logos-protocol_17",
         "logos-qt-sdk": "logos-qt-sdk_8",
@@ -10257,7 +10355,7 @@
           "logos-module-builder",
           "logos-cpp-sdk"
         ],
-        "logos-nix": "logos-nix_134",
+        "logos-nix": "logos-nix_135",
         "logos-plugin-qt": "logos-plugin-qt_17",
         "logos-protocol": "logos-protocol_21",
         "logos-qt-sdk": "logos-qt-sdk_10",
@@ -10320,7 +10418,7 @@
     "logos-view-module-runtime": {
       "inputs": {
         "logos-cpp-sdk": "logos-cpp-sdk_4",
-        "logos-nix": "logos-nix_27",
+        "logos-nix": "logos-nix_28",
         "logos-plugin-qt": "logos-plugin-qt_5",
         "logos-protocol": "logos-protocol_7",
         "nixpkgs": [
@@ -10351,7 +10449,7 @@
     "logos-view-module-runtime_2": {
       "inputs": {
         "logos-cpp-sdk": "logos-cpp-sdk_8",
-        "logos-nix": "logos-nix_74",
+        "logos-nix": "logos-nix_75",
         "logos-plugin-qt": "logos-plugin-qt_11",
         "logos-protocol": "logos-protocol_14",
         "nixpkgs": [
@@ -10386,7 +10484,7 @@
     "logos-view-module-runtime_3": {
       "inputs": {
         "logos-cpp-sdk": "logos-cpp-sdk_10",
-        "logos-nix": "logos-nix_107",
+        "logos-nix": "logos-nix_108",
         "logos-plugin-qt": "logos-plugin-qt_15",
         "logos-protocol": "logos-protocol_19",
         "nixpkgs": [
@@ -10417,7 +10515,7 @@
     "logos-view-module-runtime_4": {
       "inputs": {
         "logos-cpp-sdk": "logos-cpp-sdk_12",
-        "logos-nix": "logos-nix_136",
+        "logos-nix": "logos-nix_137",
         "logos-plugin-qt": "logos-plugin-qt_18",
         "logos-protocol": "logos-protocol_22",
         "nixpkgs": [
@@ -10580,7 +10678,7 @@
     },
     "nix-bundle-appimage_10": {
       "inputs": {
-        "logos-nix": "logos-nix_144",
+        "logos-nix": "logos-nix_145",
         "nix-bundle-dir": "nix-bundle-dir_22",
         "nixpkgs": [
           "logos-module-builder",
@@ -10651,7 +10749,7 @@
     },
     "nix-bundle-appimage_3": {
       "inputs": {
-        "logos-nix": "logos-nix_35",
+        "logos-nix": "logos-nix_36",
         "nix-bundle-dir": "nix-bundle-dir_4",
         "nixpkgs": [
           "logos-module-builder",
@@ -10782,7 +10880,7 @@
     },
     "nix-bundle-appimage_6": {
       "inputs": {
-        "logos-nix": "logos-nix_82",
+        "logos-nix": "logos-nix_83",
         "nix-bundle-dir": "nix-bundle-dir_10",
         "nixpkgs": [
           "logos-module-builder",
@@ -10817,7 +10915,7 @@
     },
     "nix-bundle-appimage_7": {
       "inputs": {
-        "logos-nix": "logos-nix_95",
+        "logos-nix": "logos-nix_96",
         "nix-bundle-dir": "nix-bundle-dir_13",
         "nixpkgs": [
           "logos-module-builder",
@@ -10849,7 +10947,7 @@
     },
     "nix-bundle-appimage_8": {
       "inputs": {
-        "logos-nix": "logos-nix_115",
+        "logos-nix": "logos-nix_116",
         "nix-bundle-dir": "nix-bundle-dir_16",
         "nixpkgs": [
           "logos-module-builder",
@@ -10880,7 +10978,7 @@
     },
     "nix-bundle-appimage_9": {
       "inputs": {
-        "logos-nix": "logos-nix_124",
+        "logos-nix": "logos-nix_125",
         "nix-bundle-dir": "nix-bundle-dir_19",
         "nixpkgs": [
           "logos-module-builder",
@@ -10935,7 +11033,7 @@
     },
     "nix-bundle-dir_10": {
       "inputs": {
-        "logos-nix": "logos-nix_83",
+        "logos-nix": "logos-nix_84",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -10968,7 +11066,7 @@
     },
     "nix-bundle-dir_11": {
       "inputs": {
-        "logos-nix": "logos-nix_84",
+        "logos-nix": "logos-nix_85",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11002,7 +11100,7 @@
     },
     "nix-bundle-dir_12": {
       "inputs": {
-        "logos-nix": "logos-nix_87",
+        "logos-nix": "logos-nix_88",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11036,7 +11134,7 @@
     },
     "nix-bundle-dir_13": {
       "inputs": {
-        "logos-nix": "logos-nix_96",
+        "logos-nix": "logos-nix_97",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11066,7 +11164,7 @@
     },
     "nix-bundle-dir_14": {
       "inputs": {
-        "logos-nix": "logos-nix_97",
+        "logos-nix": "logos-nix_98",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11097,7 +11195,7 @@
     },
     "nix-bundle-dir_15": {
       "inputs": {
-        "logos-nix": "logos-nix_111",
+        "logos-nix": "logos-nix_112",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11126,7 +11224,7 @@
     },
     "nix-bundle-dir_16": {
       "inputs": {
-        "logos-nix": "logos-nix_116",
+        "logos-nix": "logos-nix_117",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11155,7 +11253,7 @@
     },
     "nix-bundle-dir_17": {
       "inputs": {
-        "logos-nix": "logos-nix_117",
+        "logos-nix": "logos-nix_118",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11185,7 +11283,7 @@
     },
     "nix-bundle-dir_18": {
       "inputs": {
-        "logos-nix": "logos-nix_120",
+        "logos-nix": "logos-nix_121",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11215,7 +11313,7 @@
     },
     "nix-bundle-dir_19": {
       "inputs": {
-        "logos-nix": "logos-nix_125",
+        "logos-nix": "logos-nix_126",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11276,7 +11374,7 @@
     },
     "nix-bundle-dir_20": {
       "inputs": {
-        "logos-nix": "logos-nix_126",
+        "logos-nix": "logos-nix_127",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11303,7 +11401,7 @@
     },
     "nix-bundle-dir_21": {
       "inputs": {
-        "logos-nix": "logos-nix_140",
+        "logos-nix": "logos-nix_141",
         "nixpkgs": [
           "logos-module-builder",
           "nix-bundle-lgx",
@@ -11328,7 +11426,7 @@
     },
     "nix-bundle-dir_22": {
       "inputs": {
-        "logos-nix": "logos-nix_145",
+        "logos-nix": "logos-nix_146",
         "nixpkgs": [
           "logos-module-builder",
           "nix-bundle-logos-module-install",
@@ -11353,7 +11451,7 @@
     },
     "nix-bundle-dir_23": {
       "inputs": {
-        "logos-nix": "logos-nix_146",
+        "logos-nix": "logos-nix_147",
         "nixpkgs": [
           "logos-module-builder",
           "nix-bundle-logos-module-install",
@@ -11379,7 +11477,7 @@
     },
     "nix-bundle-dir_3": {
       "inputs": {
-        "logos-nix": "logos-nix_31",
+        "logos-nix": "logos-nix_32",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11408,7 +11506,7 @@
     },
     "nix-bundle-dir_4": {
       "inputs": {
-        "logos-nix": "logos-nix_36",
+        "logos-nix": "logos-nix_37",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11437,7 +11535,7 @@
     },
     "nix-bundle-dir_5": {
       "inputs": {
-        "logos-nix": "logos-nix_37",
+        "logos-nix": "logos-nix_38",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11467,7 +11565,7 @@
     },
     "nix-bundle-dir_6": {
       "inputs": {
-        "logos-nix": "logos-nix_40",
+        "logos-nix": "logos-nix_41",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11575,7 +11673,7 @@
     },
     "nix-bundle-dir_9": {
       "inputs": {
-        "logos-nix": "logos-nix_78",
+        "logos-nix": "logos-nix_79",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -11608,7 +11706,7 @@
     },
     "nix-bundle-lgx": {
       "inputs": {
-        "logos-nix": "logos-nix_29",
+        "logos-nix": "logos-nix_30",
         "logos-package": "logos-package",
         "nix-bundle-dir": "nix-bundle-dir_3",
         "nixpkgs": [
@@ -11638,7 +11736,7 @@
     },
     "nix-bundle-lgx_2": {
       "inputs": {
-        "logos-nix": "logos-nix_38",
+        "logos-nix": "logos-nix_39",
         "logos-package": "logos-package_3",
         "nix-bundle-dir": "nix-bundle-dir_6",
         "nixpkgs": [
@@ -11669,7 +11767,7 @@
     },
     "nix-bundle-lgx_3": {
       "inputs": {
-        "logos-nix": "logos-nix_76",
+        "logos-nix": "logos-nix_77",
         "logos-package": "logos-package_5",
         "nix-bundle-dir": "nix-bundle-dir_9",
         "nixpkgs": [
@@ -11703,7 +11801,7 @@
     },
     "nix-bundle-lgx_4": {
       "inputs": {
-        "logos-nix": "logos-nix_85",
+        "logos-nix": "logos-nix_86",
         "logos-package": "logos-package_7",
         "nix-bundle-dir": "nix-bundle-dir_12",
         "nixpkgs": [
@@ -11738,7 +11836,7 @@
     },
     "nix-bundle-lgx_5": {
       "inputs": {
-        "logos-nix": "logos-nix_109",
+        "logos-nix": "logos-nix_110",
         "logos-package": "logos-package_9",
         "nix-bundle-dir": "nix-bundle-dir_15",
         "nixpkgs": [
@@ -11768,7 +11866,7 @@
     },
     "nix-bundle-lgx_6": {
       "inputs": {
-        "logos-nix": "logos-nix_118",
+        "logos-nix": "logos-nix_119",
         "logos-package": "logos-package_11",
         "nix-bundle-dir": "nix-bundle-dir_18",
         "nixpkgs": [
@@ -11799,7 +11897,7 @@
     },
     "nix-bundle-lgx_7": {
       "inputs": {
-        "logos-nix": "logos-nix_138",
+        "logos-nix": "logos-nix_139",
         "logos-package": "logos-package_13",
         "nix-bundle-dir": "nix-bundle-dir_21",
         "nixpkgs": [
@@ -11825,7 +11923,7 @@
     },
     "nix-bundle-logos-module-install": {
       "inputs": {
-        "logos-nix": "logos-nix_32",
+        "logos-nix": "logos-nix_33",
         "logos-package-manager": "logos-package-manager",
         "nix-bundle-lgx": "nix-bundle-lgx_2",
         "nixpkgs": [
@@ -11855,7 +11953,7 @@
     },
     "nix-bundle-logos-module-install_2": {
       "inputs": {
-        "logos-nix": "logos-nix_79",
+        "logos-nix": "logos-nix_80",
         "logos-package-manager": "logos-package-manager_2",
         "nix-bundle-lgx": "nix-bundle-lgx_4",
         "nixpkgs": [
@@ -11889,7 +11987,7 @@
     },
     "nix-bundle-logos-module-install_3": {
       "inputs": {
-        "logos-nix": "logos-nix_112",
+        "logos-nix": "logos-nix_113",
         "logos-package-manager": "logos-package-manager_4",
         "nix-bundle-lgx": "nix-bundle-lgx_6",
         "nixpkgs": [
@@ -11919,7 +12017,7 @@
     },
     "nix-bundle-logos-module-install_4": {
       "inputs": {
-        "logos-nix": "logos-nix_141",
+        "logos-nix": "logos-nix_142",
         "logos-package-manager": "logos-package-manager_6",
         "nix-bundle-lgx": [
           "logos-module-builder",
@@ -12124,16 +12222,16 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1767313136,
-        "narHash": "sha256-16KkgfdYqjaeRGBaYsNrhPRRENs0qzkQVUooNHtoy2w=",
+        "lastModified": 1759036355,
+        "narHash": "sha256-0m27AKv6ka+q270dw48KflE0LwQYrO7Fm4/2//KCVWg=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "ac62194c3917d5f474c1a844b6fd6da2db95077d",
+        "rev": "e9f00bd893984bc8ce46c895c3bf7cac95331127",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-25.05",
+        "ref": "nixos-unstable",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -12731,6 +12829,22 @@
       }
     },
     "nixpkgs-windows_132": {
+      "locked": {
+        "lastModified": 1782723713,
+        "narHash": "sha256-oPXCU/SSUokcGaJREHibG1CBX3+s/W7orDWQOZDsEeQ=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "b5aa0fbd538984f6e3d201be0005b4463d8b09f8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "b5aa0fbd538984f6e3d201be0005b4463d8b09f8",
+        "type": "github"
+      }
+    },
+    "nixpkgs-windows_133": {
       "locked": {
         "lastModified": 1782723713,
         "narHash": "sha256-oPXCU/SSUokcGaJREHibG1CBX3+s/W7orDWQOZDsEeQ=",
@@ -15146,6 +15260,22 @@
         "type": "github"
       }
     },
+    "nixpkgs_150": {
+      "locked": {
+        "lastModified": 1759036355,
+        "narHash": "sha256-0m27AKv6ka+q270dw48KflE0LwQYrO7Fm4/2//KCVWg=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "e9f00bd893984bc8ce46c895c3bf7cac95331127",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "nixpkgs_16": {
       "locked": {
         "lastModified": 1759036355,
@@ -15212,16 +15342,16 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1781074563,
-        "narHash": "sha256-md8WlXOlfnIeHeOScMTTHFyf2d6iaTwPl2apR5EQ3P4=",
+        "lastModified": 1767313136,
+        "narHash": "sha256-16KkgfdYqjaeRGBaYsNrhPRRENs0qzkQVUooNHtoy2w=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "9ae611a455b90cf061d8f332b977e387bda8e1ca",
+        "rev": "ac62194c3917d5f474c1a844b6fd6da2db95077d",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-unstable",
+        "ref": "nixos-25.05",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -15388,16 +15518,16 @@
     },
     "nixpkgs_3": {
       "locked": {
-        "lastModified": 1767313136,
-        "narHash": "sha256-16KkgfdYqjaeRGBaYsNrhPRRENs0qzkQVUooNHtoy2w=",
+        "lastModified": 1781074563,
+        "narHash": "sha256-md8WlXOlfnIeHeOScMTTHFyf2d6iaTwPl2apR5EQ3P4=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "ac62194c3917d5f474c1a844b6fd6da2db95077d",
+        "rev": "9ae611a455b90cf061d8f332b977e387bda8e1ca",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-25.05",
+        "ref": "nixos-unstable",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -15564,16 +15694,16 @@
     },
     "nixpkgs_4": {
       "locked": {
-        "lastModified": 1759036355,
-        "narHash": "sha256-0m27AKv6ka+q270dw48KflE0LwQYrO7Fm4/2//KCVWg=",
+        "lastModified": 1767313136,
+        "narHash": "sha256-16KkgfdYqjaeRGBaYsNrhPRRENs0qzkQVUooNHtoy2w=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "e9f00bd893984bc8ce46c895c3bf7cac95331127",
+        "rev": "ac62194c3917d5f474c1a844b6fd6da2db95077d",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-unstable",
+        "ref": "nixos-25.05",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -16620,7 +16750,7 @@
     },
     "process-stats": {
       "inputs": {
-        "logos-nix": "logos-nix_101",
+        "logos-nix": "logos-nix_102",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -16650,7 +16780,7 @@
     },
     "process-stats_2": {
       "inputs": {
-        "logos-nix": "logos-nix_128",
+        "logos-nix": "logos-nix_129",
         "nixpkgs": [
           "logos-module-builder",
           "logos-standalone-app",
@@ -16804,7 +16934,7 @@
     },
     "rust-rapidsnark": {
       "inputs": {
-        "nixpkgs": "nixpkgs_3"
+        "nixpkgs": "nixpkgs_4"
       },
       "locked": {
         "lastModified": 1781090841,
