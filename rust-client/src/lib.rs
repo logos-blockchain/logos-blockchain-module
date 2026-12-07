@@ -10,9 +10,9 @@ use serde::de::DeserializeOwned;
 
 use reply::stream_item;
 use types::{
-    id_hex, parse_amount, Accounts, ApiBlock, BlockInfo, ChannelId, ChannelState, ClaimableVouchers,
+    id_hex, parse_amount, Accounts, ApiBlock, BlockInfo, ChannelId, ChannelState,
     CryptarchiaInfo, Events, HeaderId, LeaderAgedNotes, NetworkInfo, PowClaimableRewards, ProcessedBlockEvent, SignedOps,
-    Slot, StandardMode, StoredBlock, TimeInfo, Unverified, TxHash, Value, WalletFundRequestBody, WalletFundResponseBody, WalletNotes,
+    Slot, StandardMode, StoredBlock, TimeInfo, TransferFunds, Unverified, TxHash, Value, WalletFundRequestBody, WalletFundResponseBody, WalletNotes,
 };
 
 type Reply = Result<serde_json::Value, LogosError>;
@@ -219,9 +219,9 @@ impl BlockchainModuleClient {
         recipient_address: &str,
         amount: Value,
         tip: Option<HeaderId>,
-    ) -> Result<TxHash, ModuleError> {
+    ) -> Result<TransferFunds, ModuleError> {
         let tip = tip_hex("wallet_transfer_funds", tip)?;
-        tx_hash("wallet_transfer_funds")(self.wallet_transfer_funds(
+        typed::<TransferFunds>("wallet_transfer_funds")(self.wallet_transfer_funds(
             change_public_key,
             &strings(sender_addresses),
             recipient_address,
@@ -235,23 +235,6 @@ impl BlockchainModuleClient {
     pub fn leader_aged_notes(&self, tip: Option<HeaderId>) -> Result<LeaderAgedNotes, ModuleError> {
         let tip = tip_hex("wallet_get_leader_aged_notes", tip)?;
         typed::<LeaderAgedNotes>("wallet_get_leader_aged_notes")(self.wallet_get_leader_aged_notes(&tip))
-    }
-
-    pub fn claim_leader_reward(&self) -> Result<TxHash, ModuleError> {
-        tx_hash("leader_claim")(self.leader_claim())
-    }
-
-    pub fn claimable_vouchers(&self) -> Result<ClaimableVouchers, ModuleError> {
-        typed::<ClaimableVouchers>("wallet_get_claimable_vouchers")(self.wallet_get_claimable_vouchers(None))
-    }
-    pub fn claimable_vouchers_async<F>(&self, callback: F)
-    where
-        F: FnOnce(Result<ClaimableVouchers, ModuleError>) + Send + 'static,
-    {
-        self.wallet_get_claimable_vouchers_async(
-            None,
-            adapt(typed::<ClaimableVouchers>("wallet_get_claimable_vouchers"), callback),
-        );
     }
 
     pub fn fund_tx(&self, request: &WalletFundRequestBody) -> Result<WalletFundResponseBody, ModuleError> {
@@ -299,10 +282,12 @@ impl BlockchainModuleClient {
         self.get_channel_state_async(&channel_id.to_string(), adapt(typed_opt::<ChannelState>("get_channel_state"), callback));
     }
 
+    /// Deposits `amount` into the channel, as a note of `holder_public_key_hex`.
     pub fn deposit_to_channel(
         &self,
         channel_id: ChannelId,
         funding_public_key_hex: &str,
+        holder_public_key_hex: &str,
         amount: Value,
         metadata_hex: &str,
         tip: Option<HeaderId>,
@@ -311,31 +296,9 @@ impl BlockchainModuleClient {
         tx_hash("channel_deposit")(self.channel_deposit(
             &channel_id.to_string(),
             funding_public_key_hex,
+            holder_public_key_hex,
             &amount.to_string(),
             metadata_hex,
-            &tip,
-        ))
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn deposit_notes_to_channel(
-        &self,
-        channel_id: ChannelId,
-        input_note_ids: &[String],
-        metadata_hex: &str,
-        change_public_key_hex: &str,
-        funding_public_keys: &[String],
-        max_tx_fee: Value,
-        tip: Option<HeaderId>,
-    ) -> Result<TxHash, ModuleError> {
-        let tip = tip_hex("channel_deposit_with_notes", tip)?;
-        tx_hash("channel_deposit_with_notes")(self.channel_deposit_with_notes(
-            &channel_id.to_string(),
-            &strings(input_note_ids),
-            metadata_hex,
-            change_public_key_hex,
-            &strings(funding_public_keys),
-            &max_tx_fee.to_string(),
             &tip,
         ))
     }
@@ -405,9 +368,9 @@ impl BlockchainModuleClient {
     }
 
     /// Declares this node as a blend core node and returns the declaration id.
-    /// `service_note_id_hex` may be empty: the node then picks the note.
-    pub fn join_blend_as_core_node(&self, locator: &str, service_note_id_hex: &str) -> Result<String, ModuleError> {
-        text("blend_join_as_core_node")(self.blend_join_as_core_node(locator, service_note_id_hex))
+    /// `amount` is the stake, funded by the node's wallet.
+    pub fn join_blend_as_core_node(&self, locator: &str, amount: Value) -> Result<String, ModuleError> {
+        text("blend_join_as_core_node")(self.blend_join_as_core_node(locator, &amount.to_string()))
     }
 
     pub fn chain_id(&self) -> Result<String, ModuleError> {

@@ -16,7 +16,7 @@ extern "C" {
 typedef uint8_t Hash[32];
 typedef uint8_t HeaderId[32];
 typedef uint8_t TxHash[32];
-typedef Hash NoteId;
+typedef Hash NoteCommitment;
 
 // Opaque node handle
 typedef struct LogosBlockchainNode LogosBlockchainNode;
@@ -78,29 +78,22 @@ typedef struct {
     uint64_t amount;
 } TransferFundsArguments;
 
-// Arguments for channel_deposit (amount-based)
+// A submitted transfer and the nonce of the note it creates for the recipient.
+typedef struct {
+    Hash hash;
+    Hash recipient_note_nonce;
+} TransferFunds;
+
+// Arguments for channel_deposit
 typedef struct {
     const HeaderId* optional_tip;
     const uint8_t* channel_id;
     const uint8_t* funding_public_key;
+    const uint8_t* holder_public_key;
     uint64_t amount;
     const uint8_t* metadata;
     size_t metadata_len;
 } ChannelDepositArguments;
-
-// Arguments for channel_deposit_with_notes (note-based)
-typedef struct {
-    const HeaderId* optional_tip;
-    const uint8_t* channel_id;
-    const NoteId* input_note_ids;
-    size_t input_note_ids_len;
-    const uint8_t* metadata;
-    size_t metadata_len;
-    const uint8_t* change_public_key;
-    const uint8_t* const* funding_public_keys;
-    size_t funding_public_keys_len;
-    uint64_t max_tx_fee;
-} ChannelDepositWithNotesArguments;
 
 // Known addresses result container
 typedef struct {
@@ -108,22 +101,9 @@ typedef struct {
     size_t len;
 } KnownAddresses;
 
+// A single spendable wallet note (UTXO): its commitment and value.
 typedef struct {
-    Hash commitment;
-    Hash nullifier;
-} ClaimableVoucher;
-
-typedef struct {
-    HeaderId tip;
-    ClaimableVoucher* vouchers;
-    size_t len;
-    uint64_t reward_amount;
-    uint64_t total_claimable;
-} ClaimableVouchers;
-
-// A single spendable wallet note (UTXO): its note ID and value.
-typedef struct {
-    NoteId id;
+    NoteCommitment commitment;
     uint64_t value;
 } WalletNote;
 
@@ -134,9 +114,18 @@ typedef struct {
     size_t len;
 } WalletNotes;
 
+// The note set holding a note. channel_id is zero unless kind is Channel.
+typedef enum { Ledger, Sdp, Channel } NoteSetKind;
+
+typedef struct {
+    NoteSetKind kind;
+    uint8_t channel_id[32];
+} NoteSet;
+
 // A wallet note old enough to take part in the leadership lottery.
 typedef struct {
-    NoteId id;
+    NoteCommitment commitment;
+    NoteSet note_set;
     uint64_t value;
     uint8_t public_key[32];
 } LeaderAgedNote;
@@ -251,9 +240,9 @@ typedef struct {
     BlendRewardEstimate value;
 } FfiOption_BlendRewardEstimate;
 
-// A node's Blend rewards: the key they are minted to and the estimate, absent while no epoch is paid out.
+// A node's Blend rewards: the key they are created under and the estimate, absent while no epoch is paid out.
 typedef struct {
-    uint8_t zk_id[32];
+    uint8_t note_pk[32];
     FfiOption_BlendRewardEstimate estimate;
 } BlendRewards;
 
@@ -300,9 +289,11 @@ typedef struct {
 
 typedef struct {
     uint8_t provider_id[32];
-    uint8_t locked_note_id[32];
+    uint8_t service_note[32];
     Locators locators;
     uint8_t zk_id[32];
+    uint8_t note_pk[32];
+    uint8_t note_stake_pk[32];
     uint32_t created_epoch;
     FfiOption_u32 withdraw_at;
 } Declaration;
@@ -378,13 +369,11 @@ typedef struct {
 // Result types (C++ structured bindings decompose these)
 typedef struct { LogosBlockchainNode* value; OperationStatus error; } NodeResult;
 typedef struct { uint64_t value; OperationStatus error; } BalanceResult;
-typedef struct { Hash value; OperationStatus error; } TransferHashResult;
-typedef struct { TxHash value; OperationStatus error; } FfiLeaderClaimResult;
+typedef struct { TransferFunds value; OperationStatus error; } FfiTransferFundsResult;
 typedef struct { Hash value; OperationStatus error; } FfiChannelDepositResult;
 typedef struct { KnownAddresses value; OperationStatus error; } KnownAddressesResult;
 typedef struct { WalletNotes value; OperationStatus error; } FfiWalletNotesResult;
 typedef struct { LeaderAgedNotes value; OperationStatus error; } FfiLeaderAgedNotesResult;
-typedef struct { ClaimableVouchers value; OperationStatus error; } FfiClaimableVouchersResult;
 typedef struct { Hash value; OperationStatus error; } BlendHashResult;
 typedef struct { char* value; OperationStatus error; } StringResult;
 typedef struct { BlendRequirements value; OperationStatus error; } FfiBlendRequirementsResult;
@@ -449,8 +438,7 @@ StringResult get_peer_id(const char* config_path);
 
 // Wallet
 BalanceResult get_balance(LogosBlockchainNode* node, const uint8_t* address, const HeaderId* optional_tip);
-TransferHashResult transfer_funds(LogosBlockchainNode* node, const TransferFundsArguments* args);
-FfiLeaderClaimResult leader_claim(LogosBlockchainNode* node);
+FfiTransferFundsResult transfer_funds(LogosBlockchainNode* node, const TransferFundsArguments* args);
 KnownAddressesResult get_known_addresses(LogosBlockchainNode* node);
 OperationStatus free_known_addresses(KnownAddresses addrs);
 FfiWalletNotesResult get_wallet_notes(
@@ -469,18 +457,13 @@ SubmitTransactionResult submit_signed_transaction(LogosBlockchainNode* node, con
 
 // Channel
 FfiChannelDepositResult channel_deposit(LogosBlockchainNode* node, const ChannelDepositArguments* arguments);
-FfiChannelDepositResult channel_deposit_with_notes(
-    LogosBlockchainNode* node,
-    const ChannelDepositWithNotesArguments* arguments);
-FfiClaimableVouchersResult get_claimable_vouchers(LogosBlockchainNode* node, const HeaderId* optional_tip);
-OperationStatus free_claimable_vouchers(ClaimableVouchers vouchers);
 StringResult get_channel_state(LogosBlockchainNode* node, const uint8_t* channel_id);
 
 // Blend
 BlendHashResult blend_join_as_core_node(
     LogosBlockchainNode* node,
     const char* locator,
-    const uint8_t* locked_note_id);
+    uint64_t amount);
 StringResult blend_info(LogosBlockchainNode* node);
 FfiBlendRequirementsResult blend_requirements(const LogosBlockchainNode* node);
 FfiStatusResult_BlendWithdrawal blend_withdraw(const LogosBlockchainNode* node);

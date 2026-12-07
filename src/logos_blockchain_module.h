@@ -109,6 +109,8 @@ public:
         const std::string& address_hex,
         const std::optional<std::string>& optional_tip_hex
     ) const;
+    // Returns JSON: { hash, recipient_note_nonce }. A recipient whose keys are not in this wallet needs the nonce to
+    // import the note.
     [[nodiscard]] StdLogosResult wallet_transfer_funds(
         const std::string& change_public_key,
         const std::vector<std::string>& sender_addresses,
@@ -118,9 +120,8 @@ public:
     ) const;
     [[nodiscard]] StdLogosResult wallet_get_known_addresses() const;
     // Spendable notes (UTXOs) of a wallet address, as a JSON string:
-    //   { "tip": "<hex>", "notes": [ { "id": "<hex>", "value": "<u64>" }, ... ] }
-    // optional_tip_hex may be empty to query at the current tip. Note IDs round-trip
-    // into channel_deposit_with_notes.
+    //   { "tip": "<hex>", "notes": [ { "commitment": "<hex>", "value": "<u64>" }, ... ] }
+    // optional_tip_hex may be empty to query at the current tip.
     [[nodiscard]] StdLogosResult wallet_get_notes(
         const std::string& wallet_address_hex,
         const std::string& optional_tip_hex
@@ -128,23 +129,12 @@ public:
     // Wallet notes old enough to take part in the leadership lottery, i.e.
     // whether this node can currently win a slot, as a JSON string:
     //   { "tip": "<hex>", "total_value": "<u64>",
-    //     "notes": [ { "id": "<hex>", "value": "<u64>", "public_key": "<hex>" }, ... ] }
+    //     "notes": [ { "commitment": "<hex>", "note_set": "ledger" | "sdp" | "channel:<hex>",
+    //                  "value": "<u64>", "public_key": "<hex>" }, ... ] }
     // An empty notes array means the node cannot lead at that tip. The faucet
     // note is not filtered out. optional_tip_hex may be empty to query at the
     // current tip.
     [[nodiscard]] StdLogosResult wallet_get_leader_aged_notes(const std::string& optional_tip_hex) const;
-    [[nodiscard]] StdLogosResult leader_claim() const;
-    // Leader vouchers this wallet can claim, as a JSON string:
-    //   { "tip": "<hex>", "reward_amount": "<u64>", "total_claimable": "<u64>",
-    //     "vouchers": [ { "commitment": "<hex>", "nullifier": "<hex>" }, ... ] }
-    // reward_amount is what a single voucher pays out at tip (the pool is split
-    // evenly across all unclaimed vouchers, so it moves as other leaders
-    // claim); total_claimable is reward_amount times the number of vouchers.
-    // Both are snapshots at tip, not a guarantee of what a claim settles for.
-    // optional_tip_hex may be omitted to query at the current tip.
-    [[nodiscard]] StdLogosResult wallet_get_claimable_vouchers(
-        const std::optional<std::string>& optional_tip_hex
-    ) const;
     // Funds an unsigned transaction: request_json is passed through to the
     // node's wallet fund endpoint (same JSON schema as the HTTP `/wallet/fund`
     // request body); returns the funded transaction as JSON.
@@ -157,30 +147,16 @@ public:
     [[nodiscard]] StdLogosResult submit_signed_transaction(const std::string& signed_tx_json) const;
 
     // Channel
-    // Amount-based deposit: the binding selects funding notes itself (splitting a
-    // note via a transfer when no exact-value note exists) so the channel receives
-    // exactly `amount`. funding_public_key owns the funding notes, the deposit note
-    // and any change. metadata_hex may be empty; optional_tip_hex may be empty to
-    // build against the current tip. Returns the transaction hash hex on success.
+    // Deposits exactly `amount` into the channel, as a note held by holder_public_key.
+    // funding_public_key pays the amount and the fees, and gets any change.
+    // metadata_hex may be empty; optional_tip_hex may be empty to build against the
+    // current tip. Returns the transaction hash hex on success.
     [[nodiscard]] StdLogosResult channel_deposit(
         const std::string& channel_id_hex,
         const std::string& funding_public_key_hex,
+        const std::string& holder_public_key_hex,
         const std::string& amount,
         const std::string& metadata_hex,
-        const std::string& optional_tip_hex
-    ) const;
-    // Note-based deposit: the caller supplies the exact notes to consume (their
-    // whole value enters the channel), so amount = sum of the notes' values. Use
-    // wallet_get_notes to obtain note IDs. The gas fee is funded from
-    // funding_public_keys (change to change_public_key), capped at max_tx_fee.
-    // metadata_hex / optional_tip_hex may be empty. Returns the tx hash hex.
-    [[nodiscard]] StdLogosResult channel_deposit_with_notes(
-        const std::string& channel_id_hex,
-        const std::vector<std::string>& input_note_id_hexes,
-        const std::string& metadata_hex,
-        const std::string& change_public_key_hex,
-        const std::vector<std::string>& funding_public_key_hexes,
-        const std::string& max_tx_fee,
         const std::string& optional_tip_hex
     ) const;
 
@@ -190,11 +166,10 @@ public:
     [[nodiscard]] StdLogosResult get_channel_state(const std::string& channel_id_hex) const;
 
     // Blend
-    // optional_service_note_id_hex may be empty: the node then picks the smallest unlocked
-    // note held by its blend ZK key that meets the minimum stake.
+    // amount is the stake of the declaration, funded by the node's wallet. Returns the declaration ID hex.
     [[nodiscard]] StdLogosResult blend_join_as_core_node(
         const std::string& locator,
-        const std::string& optional_service_note_id_hex
+        const std::string& amount
     ) const;
     [[nodiscard]] StdLogosResult blend_info() const;
     // What a node needs to take part in Blend, under the era active at the current epoch, as JSON:
@@ -206,15 +181,15 @@ public:
     [[nodiscard]] StdLogosResult blend_withdraw() const;
     // The node's estimated Blend reward for the epoch being paid out, based on the proofs submitted so far.
     // Fails if the node is not online or has no declaration in the ledger. Returns JSON:
-    //   { zk_id, estimate: null | { activity_epoch, pool, network: { size, proofs }, in_activity_epoch,
-    //                               did_submit_proof, is_premium, estimated_reward } }
+    //   { note_pk, estimate: null | { activity_epoch, pool, network: { size, proofs }, in_activity_epoch,
+    //                                 did_submit_proof, is_premium, estimated_reward } }
     [[nodiscard]] StdLogosResult blend_rewards() const;
     // The node's Blend status: core or edge, its declaration and its activity proof for the activity epoch.
     // Fails if the node is not online. Returns JSON:
     //   { sdp: { declaration_state, current_epoch,
     //            declaration: null | { id, first_epoch_in_snapshot,
-    //                                  declaration: { provider_id, locked_note_id, locators, zk_id, created_epoch,
-    //                                                 withdraw_at } },
+    //                                  declaration: { provider_id, service_note, locators, zk_id, note_pk,
+    //                                                 note_stake_pk, created_epoch, withdraw_at } },
     //            activity: null | { activity_epoch, proof_state: { kind, reason }, last_active_epoch, last_fee } },
     //     core: null | { epoch_peers: { total, healthy }, tokens_collected_in_current_epoch } }
     // declaration_state: "not_declared" | "activating" | "active" | "inactive" | "withdrawn"

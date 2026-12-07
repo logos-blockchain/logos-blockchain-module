@@ -542,6 +542,16 @@ namespace {
         };
     }
 
+    // Same strings as the node's own JSON.
+    json note_set_to_json(const NoteSet& note_set) {
+        switch (note_set.kind) {
+            case Ledger: return "ledger";
+            case Sdp: return "sdp";
+            case Channel: return "channel:" + bytes_to_hex(note_set.channel_id, ADDRESS_BYTES);
+        }
+        return nullptr;
+    }
+
     json blend_rewards_to_json(const BlendRewards& rewards) {
         json estimate = nullptr;
         if (rewards.estimate.is_some) {
@@ -558,7 +568,7 @@ namespace {
             };
         }
         return {
-            {"zk_id", bytes_to_hex(rewards.zk_id, ADDRESS_BYTES)},
+            {"note_pk", bytes_to_hex(rewards.note_pk, ADDRESS_BYTES)},
             {"estimate", std::move(estimate)},
         };
     }
@@ -621,9 +631,11 @@ namespace {
                 {"declaration",
                  {
                      {"provider_id", bytes_to_hex(declaration.provider_id, ADDRESS_BYTES)},
-                     {"locked_note_id", bytes_to_hex(declaration.locked_note_id, ADDRESS_BYTES)},
+                     {"service_note", bytes_to_hex(declaration.service_note, ADDRESS_BYTES)},
                      {"locators", std::move(locators)},
                      {"zk_id", bytes_to_hex(declaration.zk_id, ADDRESS_BYTES)},
+                     {"note_pk", bytes_to_hex(declaration.note_pk, ADDRESS_BYTES)},
+                     {"note_stake_pk", bytes_to_hex(declaration.note_stake_pk, ADDRESS_BYTES)},
                      {"created_epoch", declaration.created_epoch},
                      {"withdraw_at", optional_u32(declaration.withdraw_at)},
                  }},
@@ -1455,7 +1467,11 @@ StdLogosResult LogosBlockchainModule::wallet_transfer_funds(
     if (!is_ok(&error)) {
         return result::err(operation_status::take_message(error));
     }
-    return result::ok(bytes_to_hex(reinterpret_cast<const uint8_t*>(&value), ADDRESS_BYTES));
+    const json obj = {
+        {"hash", bytes_to_hex(value.hash, TX_HASH_BYTES)},
+        {"recipient_note_nonce", bytes_to_hex(value.recipient_note_nonce, ADDRESS_BYTES)},
+    };
+    return result::ok(obj.dump());
 }
 
 StdLogosResult LogosBlockchainModule::wallet_get_known_addresses() const {
@@ -1520,9 +1536,9 @@ StdLogosResult LogosBlockchainModule::wallet_get_notes(
     obj["tip"] = bytes_to_hex(value.tip, TX_HASH_BYTES);
     json notes = json::array();
     for (size_t i = 0; i < value.len; ++i) {
-        const auto& [note_id, note_value] = value.notes[i];
+        const auto& [commitment, note_value] = value.notes[i];
         json n;
-        n["id"] = bytes_to_hex(note_id, TX_HASH_BYTES);
+        n["commitment"] = bytes_to_hex(commitment, TX_HASH_BYTES);
         // Value is u64; serialized as a string to avoid JSON number precision loss.
         n["value"] = std::to_string(note_value);
         notes.push_back(std::move(n));
@@ -1560,9 +1576,10 @@ StdLogosResult LogosBlockchainModule::wallet_get_leader_aged_notes(const std::st
     obj["tip"] = bytes_to_hex(value.tip, TX_HASH_BYTES);
     json notes = json::array();
     for (size_t i = 0; i < value.len; ++i) {
-        const auto& [note_id, note_value, public_key] = value.notes[i];
+        const auto& [commitment, note_set, note_value, public_key] = value.notes[i];
         json n;
-        n["id"] = bytes_to_hex(note_id, TX_HASH_BYTES);
+        n["commitment"] = bytes_to_hex(commitment, TX_HASH_BYTES);
+        n["note_set"] = note_set_to_json(note_set);
         // Value is u64; serialized as a string to avoid JSON number precision loss.
         n["value"] = std::to_string(note_value);
         n["public_key"] = bytes_to_hex(public_key, ADDRESS_BYTES);
@@ -1578,24 +1595,12 @@ StdLogosResult LogosBlockchainModule::wallet_get_leader_aged_notes(const std::st
     return result::ok(obj.dump());
 }
 
-StdLogosResult LogosBlockchainModule::leader_claim() const {
-    if (!node) {
-        return result::err("The node is not running.");
-    }
-
-    auto [value, error] = ::leader_claim(node);
-    if (!is_ok(&error)) {
-        return result::err(operation_status::take_message(error));
-    }
-
-    return result::ok(bytes_to_hex(reinterpret_cast<const uint8_t*>(&value), TX_HASH_BYTES));
-}
-
 // Channel
 
 StdLogosResult LogosBlockchainModule::channel_deposit(
     const std::string& channel_id_hex,
     const std::string& funding_public_key_hex,
+    const std::string& holder_public_key_hex,
     const std::string& amount,
     const std::string& metadata_hex,
     const std::string& optional_tip_hex
@@ -1625,6 +1630,11 @@ StdLogosResult LogosBlockchainModule::channel_deposit(
         return result::err("Invalid funding_public_key (64 hex characters required).");
     }
 
+    const std::vector<uint8_t> holder_bytes = parse_address_hex(holder_public_key_hex);
+    if (holder_bytes.empty() || static_cast<int>(holder_bytes.size()) != ADDRESS_BYTES) {
+        return result::err("Invalid holder_public_key (64 hex characters required).");
+    }
+
     std::vector<uint8_t> metadata_bytes;
     if (!metadata_hex.empty() && !parse_hex_bytes(metadata_hex, metadata_bytes)) {
         return result::err("Invalid metadata (even-length hex string required).");
@@ -1644,107 +1654,12 @@ StdLogosResult LogosBlockchainModule::channel_deposit(
     args.optional_tip = optional_tip;
     args.channel_id = channel_bytes.data();
     args.funding_public_key = funding_bytes.data();
+    args.holder_public_key = holder_bytes.data();
     args.amount = amount_val;
     args.metadata = metadata_bytes.empty() ? nullptr : metadata_bytes.data();
     args.metadata_len = metadata_bytes.size();
 
     auto [value, error] = ::channel_deposit(node, &args);
-    if (!is_ok(&error)) {
-        return result::err(operation_status::take_message(error));
-    }
-    return result::ok(bytes_to_hex(reinterpret_cast<const uint8_t*>(&value), ADDRESS_BYTES));
-}
-
-StdLogosResult LogosBlockchainModule::channel_deposit_with_notes(
-    const std::string& channel_id_hex,
-    const std::vector<std::string>& input_note_id_hexes,
-    const std::string& metadata_hex,
-    const std::string& change_public_key_hex,
-    const std::vector<std::string>& funding_public_key_hexes,
-    const std::string& max_tx_fee,
-    const std::string& optional_tip_hex
-) const {
-    if (!node) {
-        return result::err("The node is not running.");
-    }
-
-    const std::vector<uint8_t> channel_bytes = parse_address_hex(channel_id_hex);
-    if (channel_bytes.empty() || static_cast<int>(channel_bytes.size()) != ADDRESS_BYTES) {
-        return result::err("Invalid channel_id (64 hex characters required).");
-    }
-
-    if (input_note_id_hexes.empty()) {
-        return result::err("At least one input note is required.");
-    }
-    // Note IDs are 32-byte values stored contiguously so the buffer can be passed
-    // as a `NoteId` (uint8_t[32]) array.
-    std::vector<uint8_t> note_ids_flat;
-    note_ids_flat.reserve(input_note_id_hexes.size() * ADDRESS_BYTES);
-    for (const std::string& hex : input_note_id_hexes) {
-        const std::vector<uint8_t> b = parse_address_hex(hex);
-        if (b.empty() || static_cast<int>(b.size()) != ADDRESS_BYTES) {
-            return result::err("Invalid input note id (64 hex characters required).");
-        }
-        note_ids_flat.insert(note_ids_flat.end(), b.begin(), b.end());
-    }
-
-    const std::vector<uint8_t> change_bytes = parse_address_hex(change_public_key_hex);
-    if (change_bytes.empty() || static_cast<int>(change_bytes.size()) != ADDRESS_BYTES) {
-        return result::err("Invalid change_public_key (64 hex characters required).");
-    }
-
-    if (funding_public_key_hexes.empty()) {
-        return result::err("At least one funding public key is required.");
-    }
-    std::vector<std::vector<uint8_t>> funding_bytes;
-    for (const std::string& hex : funding_public_key_hexes) {
-        std::vector<uint8_t> b = parse_address_hex(hex);
-        if (b.empty() || static_cast<int>(b.size()) != ADDRESS_BYTES) {
-            return result::err("Invalid funding public key (64 hex characters required).");
-        }
-        funding_bytes.push_back(std::move(b));
-    }
-    std::vector<const uint8_t*> funding_ptrs;
-    funding_ptrs.reserve(funding_bytes.size());
-    for (const auto& b : funding_bytes)
-        funding_ptrs.push_back(b.data());
-
-    std::string fee_trimmed = max_tx_fee;
-    boost::algorithm::trim(fee_trimmed);
-    uint64_t max_tx_fee_val = 0;
-    auto [ptr, ec] = std::from_chars(fee_trimmed.data(), fee_trimmed.data() + fee_trimmed.size(), max_tx_fee_val);
-    if (ec != std::errc{} || ptr != fee_trimmed.data() + fee_trimmed.size() || fee_trimmed.empty()) {
-        return result::err("Invalid max_tx_fee (non-negative integer required).");
-    }
-
-    std::vector<uint8_t> metadata_bytes;
-    if (!metadata_hex.empty() && !parse_hex_bytes(metadata_hex, metadata_bytes)) {
-        return result::err("Invalid metadata (even-length hex string required).");
-    }
-
-    std::vector<uint8_t> tip_bytes;
-    const HeaderId* optional_tip = nullptr;
-    if (!optional_tip_hex.empty()) {
-        tip_bytes = parse_address_hex(optional_tip_hex);
-        if (tip_bytes.empty() || static_cast<int>(tip_bytes.size()) != ADDRESS_BYTES) {
-            return result::err("Invalid optional tip (64 hex characters or empty).");
-        }
-        optional_tip = reinterpret_cast<const HeaderId*>(tip_bytes.data());
-    }
-
-    ChannelDepositWithNotesArguments args{};
-    args.optional_tip = optional_tip;
-    args.channel_id = channel_bytes.data();
-    args.input_note_ids = reinterpret_cast<const NoteId*>(note_ids_flat.data());
-    args.input_note_ids_len = input_note_id_hexes.size();
-    args.metadata = metadata_bytes.empty() ? nullptr : metadata_bytes.data();
-    args.metadata_len = metadata_bytes.size();
-    args.change_public_key = change_bytes.data();
-    args.funding_public_keys = funding_ptrs.data();
-    args.funding_public_keys_len = funding_ptrs.size();
-    args.max_tx_fee = max_tx_fee_val;
-
-    auto [value, error] = ::channel_deposit_with_notes(node, &args);
     if (!is_ok(&error)) {
         return result::err(operation_status::take_message(error));
     }
@@ -1774,52 +1689,6 @@ StdLogosResult LogosBlockchainModule::get_channel_state(const std::string& chann
         );
     }
     return result::ok(std::move(out));
-}
-
-StdLogosResult LogosBlockchainModule::wallet_get_claimable_vouchers(
-    const std::optional<std::string>& optional_tip_hex
-) const {
-    if (!node) {
-        return result::err("The node is not running.");
-    }
-
-    std::vector<uint8_t> tip_bytes;
-    const HeaderId* optional_tip = nullptr;
-    if (optional_tip_hex && !optional_tip_hex->empty()) {
-        tip_bytes = parse_address_hex(*optional_tip_hex);
-        if (tip_bytes.empty() || static_cast<int>(tip_bytes.size()) != ADDRESS_BYTES) {
-            return result::err("Invalid optional tip (64 hex characters or empty).");
-        }
-        optional_tip = reinterpret_cast<const HeaderId*>(tip_bytes.data());
-    }
-
-    auto [value, error] = get_claimable_vouchers(node, optional_tip);
-    if (!is_ok(&error)) {
-        return result::err(operation_status::take_message(error));
-    }
-
-    json obj;
-    obj["tip"] = bytes_to_hex(reinterpret_cast<const uint8_t*>(&value.tip), ADDRESS_BYTES);
-    obj["vouchers"] = json::array();
-
-    for (size_t i = 0; i < value.len; ++i) {
-        const auto& [commitment, nullifier] = value.vouchers[i];
-        obj["vouchers"].push_back({
-            {"commitment", bytes_to_hex(reinterpret_cast<const uint8_t*>(&commitment), ADDRESS_BYTES)},
-            {"nullifier", bytes_to_hex(reinterpret_cast<const uint8_t*>(&nullifier), ADDRESS_BYTES)},
-        });
-    }
-
-    // Value is u64; serialized as a string to avoid JSON number precision loss.
-    obj["reward_amount"] = std::to_string(value.reward_amount);
-    obj["total_claimable"] = std::to_string(value.total_claimable);
-
-    OperationStatus free_status = free_claimable_vouchers(value);
-    if (!is_ok(&free_status)) {
-        fprintf(stderr, "Failed to free claimable vouchers: %s\n", operation_status::take_message(free_status).c_str());
-    }
-
-    return result::ok(obj.dump());
 }
 
 StdLogosResult LogosBlockchainModule::wallet_fund_tx(const std::string& request_json) const {
@@ -1858,7 +1727,7 @@ StdLogosResult LogosBlockchainModule::submit_signed_transaction(const std::strin
 
 StdLogosResult LogosBlockchainModule::blend_join_as_core_node(
     const std::string& locator,
-    const std::string& optional_service_note_id_hex
+    const std::string& amount
 ) const {
     if (!node) {
         return result::err("The node is not running.");
@@ -1868,16 +1737,15 @@ StdLogosResult LogosBlockchainModule::blend_join_as_core_node(
         return result::err("Invalid locator (must not be empty).");
     }
 
-    std::vector<uint8_t> service_note_id_bytes;
-    if (!optional_service_note_id_hex.empty()) {
-        service_note_id_bytes = parse_address_hex(optional_service_note_id_hex);
-        if (static_cast<int>(service_note_id_bytes.size()) != ADDRESS_BYTES) {
-            return result::err("Invalid optional_service_note_id_hex (64 hex characters required, or empty to let the node pick).");
-        }
+    std::string amount_trimmed = amount;
+    boost::algorithm::trim(amount_trimmed);
+    uint64_t amount_val = 0;
+    auto [ptr, ec] = std::from_chars(amount_trimmed.data(), amount_trimmed.data() + amount_trimmed.size(), amount_val);
+    if (ec != std::errc{} || ptr != amount_trimmed.data() + amount_trimmed.size() || amount_trimmed.empty()) {
+        return result::err("Invalid amount (positive integer required).");
     }
-    const uint8_t* service_note_id = service_note_id_bytes.empty() ? nullptr : service_note_id_bytes.data();
 
-    auto [value, error] = ::blend_join_as_core_node(node, locator.c_str(), service_note_id);
+    auto [value, error] = ::blend_join_as_core_node(node, locator.c_str(), amount_val);
     if (!is_ok(&error)) {
         return result::err(operation_status::take_message(error));
     }

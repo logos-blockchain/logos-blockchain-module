@@ -1282,132 +1282,6 @@ impl BlockchainModuleClient {
         });
     }
 
-    pub fn leader_claim(&self) -> Result<serde_json::Value, LogosError> {
-        let args = serde_json::Value::Array(vec![]);
-        let value = self.proxy.call_json("leader_claim", &args)?;
-        Ok(value)
-    }
-
-    /// [`Self::leader_claim`] with a per-call timeout: THIS call gives up after
-    /// `timeout` instead of waiting for the protocol default (20s).
-    /// The bound is threaded down to the call and stored nowhere, so
-    /// the next call through the same client — with a different
-    /// timeout, or with none — is unaffected.
-    ///
-    /// Fails with `LogosError::InvalidTimeout` if the duration cannot be
-    /// expressed on the protocol ABI (sub-millisecond, or longer than
-    /// ~24.8 days). It is refused, never clamped.
-    ///
-    /// A parallel entry point rather than a parameter on [`Self::leader_claim`]:
-    /// Rust has neither overloading nor default arguments, so the
-    /// parameter would break every existing call site. STOPGAP — a later
-    /// breaking release folds this back into the single entry point.
-    pub fn leader_claim_with_timeout(&self, timeout: std::time::Duration) -> Result<serde_json::Value, LogosError> {
-        let args = serde_json::Value::Array(vec![]);
-        let value = self.proxy.call_json_with_timeout("leader_claim", &args, timeout)?;
-        Ok(value)
-    }
-
-    /// Async twin of [`Self::leader_claim`]: fire the call and receive the typed
-    /// result in `callback` once it lands — the Rust analog of the C++
-    /// client's `leader_claimAsync`. The callback runs from the protocol
-    /// completion path (the module's Qt event loop), so it fires after
-    /// the current method returns, never inline.
-    pub fn leader_claim_async<F>(&self, callback: F)
-    where
-        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
-    {
-        let args = serde_json::Value::Array(vec![]);
-        self.proxy.call_json_async("leader_claim", &args, move |result| {
-            callback(result.and_then(|value| Ok(value)));
-        });
-    }
-
-    /// [`Self::leader_claim_async`] with a per-call timeout — the async half of
-    /// [`Self::leader_claim_with_timeout`]. The bound applies to THIS call only;
-    /// nothing is stored on the client.
-    ///
-    /// A duration the protocol ABI cannot express (sub-millisecond, or
-    /// longer than ~24.8 days) is delivered to `callback` as
-    /// `LogosError::InvalidTimeout`, synchronously and with nothing sent,
-    /// which is how every other undispatchable async call is reported.
-    ///
-    /// STOPGAP, like its sync twin: Rust cannot overload
-    /// [`Self::leader_claim_async`], so the bounded form needs its own name until a
-    /// breaking release makes `timeout` a parameter of the one entry point.
-    pub fn leader_claim_async_with_timeout<F>(&self, timeout: std::time::Duration, callback: F)
-    where
-        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
-    {
-        let args = serde_json::Value::Array(vec![]);
-        self.proxy.call_json_async_with_timeout("leader_claim", &args, timeout, move |result| {
-            callback(result.and_then(|value| Ok(value)));
-        });
-    }
-
-    pub fn wallet_get_claimable_vouchers(&self, optional_tip_hex: Option<&str>) -> Result<serde_json::Value, LogosError> {
-        let args = serde_json::Value::Array(vec![match optional_tip_hex { Some(__o) => serde_json::Value::from(__o), None => serde_json::Value::Null }]);
-        let value = self.proxy.call_json("wallet_get_claimable_vouchers", &args)?;
-        Ok(value)
-    }
-
-    /// [`Self::wallet_get_claimable_vouchers`] with a per-call timeout: THIS call gives up after
-    /// `timeout` instead of waiting for the protocol default (20s).
-    /// The bound is threaded down to the call and stored nowhere, so
-    /// the next call through the same client — with a different
-    /// timeout, or with none — is unaffected.
-    ///
-    /// Fails with `LogosError::InvalidTimeout` if the duration cannot be
-    /// expressed on the protocol ABI (sub-millisecond, or longer than
-    /// ~24.8 days). It is refused, never clamped.
-    ///
-    /// A parallel entry point rather than a parameter on [`Self::wallet_get_claimable_vouchers`]:
-    /// Rust has neither overloading nor default arguments, so the
-    /// parameter would break every existing call site. STOPGAP — a later
-    /// breaking release folds this back into the single entry point.
-    pub fn wallet_get_claimable_vouchers_with_timeout(&self, optional_tip_hex: Option<&str>, timeout: std::time::Duration) -> Result<serde_json::Value, LogosError> {
-        let args = serde_json::Value::Array(vec![match optional_tip_hex { Some(__o) => serde_json::Value::from(__o), None => serde_json::Value::Null }]);
-        let value = self.proxy.call_json_with_timeout("wallet_get_claimable_vouchers", &args, timeout)?;
-        Ok(value)
-    }
-
-    /// Async twin of [`Self::wallet_get_claimable_vouchers`]: fire the call and receive the typed
-    /// result in `callback` once it lands — the Rust analog of the C++
-    /// client's `wallet_get_claimable_vouchersAsync`. The callback runs from the protocol
-    /// completion path (the module's Qt event loop), so it fires after
-    /// the current method returns, never inline.
-    pub fn wallet_get_claimable_vouchers_async<F>(&self, optional_tip_hex: Option<&str>, callback: F)
-    where
-        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
-    {
-        let args = serde_json::Value::Array(vec![match optional_tip_hex { Some(__o) => serde_json::Value::from(__o), None => serde_json::Value::Null }]);
-        self.proxy.call_json_async("wallet_get_claimable_vouchers", &args, move |result| {
-            callback(result.and_then(|value| Ok(value)));
-        });
-    }
-
-    /// [`Self::wallet_get_claimable_vouchers_async`] with a per-call timeout — the async half of
-    /// [`Self::wallet_get_claimable_vouchers_with_timeout`]. The bound applies to THIS call only;
-    /// nothing is stored on the client.
-    ///
-    /// A duration the protocol ABI cannot express (sub-millisecond, or
-    /// longer than ~24.8 days) is delivered to `callback` as
-    /// `LogosError::InvalidTimeout`, synchronously and with nothing sent,
-    /// which is how every other undispatchable async call is reported.
-    ///
-    /// STOPGAP, like its sync twin: Rust cannot overload
-    /// [`Self::wallet_get_claimable_vouchers_async`], so the bounded form needs its own name until a
-    /// breaking release makes `timeout` a parameter of the one entry point.
-    pub fn wallet_get_claimable_vouchers_async_with_timeout<F>(&self, optional_tip_hex: Option<&str>, timeout: std::time::Duration, callback: F)
-    where
-        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
-    {
-        let args = serde_json::Value::Array(vec![match optional_tip_hex { Some(__o) => serde_json::Value::from(__o), None => serde_json::Value::Null }]);
-        self.proxy.call_json_async_with_timeout("wallet_get_claimable_vouchers", &args, timeout, move |result| {
-            callback(result.and_then(|value| Ok(value)));
-        });
-    }
-
     pub fn wallet_fund_tx(&self, request_json: &str) -> Result<serde_json::Value, LogosError> {
         let args = serde_json::Value::Array(vec![serde_json::Value::from(request_json)]);
         let value = self.proxy.call_json("wallet_fund_tx", &args)?;
@@ -1534,8 +1408,8 @@ impl BlockchainModuleClient {
         });
     }
 
-    pub fn channel_deposit(&self, channel_id_hex: &str, funding_public_key_hex: &str, amount: &str, metadata_hex: &str, optional_tip_hex: &str) -> Result<serde_json::Value, LogosError> {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), serde_json::Value::from(funding_public_key_hex), serde_json::Value::from(amount), serde_json::Value::from(metadata_hex), serde_json::Value::from(optional_tip_hex)]);
+    pub fn channel_deposit(&self, channel_id_hex: &str, funding_public_key_hex: &str, holder_public_key_hex: &str, amount: &str, metadata_hex: &str, optional_tip_hex: &str) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), serde_json::Value::from(funding_public_key_hex), serde_json::Value::from(holder_public_key_hex), serde_json::Value::from(amount), serde_json::Value::from(metadata_hex), serde_json::Value::from(optional_tip_hex)]);
         let value = self.proxy.call_json("channel_deposit", &args)?;
         Ok(value)
     }
@@ -1554,8 +1428,8 @@ impl BlockchainModuleClient {
     /// Rust has neither overloading nor default arguments, so the
     /// parameter would break every existing call site. STOPGAP — a later
     /// breaking release folds this back into the single entry point.
-    pub fn channel_deposit_with_timeout(&self, channel_id_hex: &str, funding_public_key_hex: &str, amount: &str, metadata_hex: &str, optional_tip_hex: &str, timeout: std::time::Duration) -> Result<serde_json::Value, LogosError> {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), serde_json::Value::from(funding_public_key_hex), serde_json::Value::from(amount), serde_json::Value::from(metadata_hex), serde_json::Value::from(optional_tip_hex)]);
+    pub fn channel_deposit_with_timeout(&self, channel_id_hex: &str, funding_public_key_hex: &str, holder_public_key_hex: &str, amount: &str, metadata_hex: &str, optional_tip_hex: &str, timeout: std::time::Duration) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), serde_json::Value::from(funding_public_key_hex), serde_json::Value::from(holder_public_key_hex), serde_json::Value::from(amount), serde_json::Value::from(metadata_hex), serde_json::Value::from(optional_tip_hex)]);
         let value = self.proxy.call_json_with_timeout("channel_deposit", &args, timeout)?;
         Ok(value)
     }
@@ -1565,11 +1439,11 @@ impl BlockchainModuleClient {
     /// client's `channel_depositAsync`. The callback runs from the protocol
     /// completion path (the module's Qt event loop), so it fires after
     /// the current method returns, never inline.
-    pub fn channel_deposit_async<F>(&self, channel_id_hex: &str, funding_public_key_hex: &str, amount: &str, metadata_hex: &str, optional_tip_hex: &str, callback: F)
+    pub fn channel_deposit_async<F>(&self, channel_id_hex: &str, funding_public_key_hex: &str, holder_public_key_hex: &str, amount: &str, metadata_hex: &str, optional_tip_hex: &str, callback: F)
     where
         F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
     {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), serde_json::Value::from(funding_public_key_hex), serde_json::Value::from(amount), serde_json::Value::from(metadata_hex), serde_json::Value::from(optional_tip_hex)]);
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), serde_json::Value::from(funding_public_key_hex), serde_json::Value::from(holder_public_key_hex), serde_json::Value::from(amount), serde_json::Value::from(metadata_hex), serde_json::Value::from(optional_tip_hex)]);
         self.proxy.call_json_async("channel_deposit", &args, move |result| {
             callback(result.and_then(|value| Ok(value)));
         });
@@ -1587,75 +1461,12 @@ impl BlockchainModuleClient {
     /// STOPGAP, like its sync twin: Rust cannot overload
     /// [`Self::channel_deposit_async`], so the bounded form needs its own name until a
     /// breaking release makes `timeout` a parameter of the one entry point.
-    pub fn channel_deposit_async_with_timeout<F>(&self, channel_id_hex: &str, funding_public_key_hex: &str, amount: &str, metadata_hex: &str, optional_tip_hex: &str, timeout: std::time::Duration, callback: F)
+    pub fn channel_deposit_async_with_timeout<F>(&self, channel_id_hex: &str, funding_public_key_hex: &str, holder_public_key_hex: &str, amount: &str, metadata_hex: &str, optional_tip_hex: &str, timeout: std::time::Duration, callback: F)
     where
         F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
     {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), serde_json::Value::from(funding_public_key_hex), serde_json::Value::from(amount), serde_json::Value::from(metadata_hex), serde_json::Value::from(optional_tip_hex)]);
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), serde_json::Value::from(funding_public_key_hex), serde_json::Value::from(holder_public_key_hex), serde_json::Value::from(amount), serde_json::Value::from(metadata_hex), serde_json::Value::from(optional_tip_hex)]);
         self.proxy.call_json_async_with_timeout("channel_deposit", &args, timeout, move |result| {
-            callback(result.and_then(|value| Ok(value)));
-        });
-    }
-
-    pub fn channel_deposit_with_notes(&self, channel_id_hex: &str, input_note_id_hexes: &serde_json::Value, metadata_hex: &str, change_public_key_hex: &str, funding_public_key_hexes: &serde_json::Value, max_tx_fee: &str, optional_tip_hex: &str) -> Result<serde_json::Value, LogosError> {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), input_note_id_hexes.clone(), serde_json::Value::from(metadata_hex), serde_json::Value::from(change_public_key_hex), funding_public_key_hexes.clone(), serde_json::Value::from(max_tx_fee), serde_json::Value::from(optional_tip_hex)]);
-        let value = self.proxy.call_json("channel_deposit_with_notes", &args)?;
-        Ok(value)
-    }
-
-    /// [`Self::channel_deposit_with_notes`] with a per-call timeout: THIS call gives up after
-    /// `timeout` instead of waiting for the protocol default (20s).
-    /// The bound is threaded down to the call and stored nowhere, so
-    /// the next call through the same client — with a different
-    /// timeout, or with none — is unaffected.
-    ///
-    /// Fails with `LogosError::InvalidTimeout` if the duration cannot be
-    /// expressed on the protocol ABI (sub-millisecond, or longer than
-    /// ~24.8 days). It is refused, never clamped.
-    ///
-    /// A parallel entry point rather than a parameter on [`Self::channel_deposit_with_notes`]:
-    /// Rust has neither overloading nor default arguments, so the
-    /// parameter would break every existing call site. STOPGAP — a later
-    /// breaking release folds this back into the single entry point.
-    pub fn channel_deposit_with_notes_with_timeout(&self, channel_id_hex: &str, input_note_id_hexes: &serde_json::Value, metadata_hex: &str, change_public_key_hex: &str, funding_public_key_hexes: &serde_json::Value, max_tx_fee: &str, optional_tip_hex: &str, timeout: std::time::Duration) -> Result<serde_json::Value, LogosError> {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), input_note_id_hexes.clone(), serde_json::Value::from(metadata_hex), serde_json::Value::from(change_public_key_hex), funding_public_key_hexes.clone(), serde_json::Value::from(max_tx_fee), serde_json::Value::from(optional_tip_hex)]);
-        let value = self.proxy.call_json_with_timeout("channel_deposit_with_notes", &args, timeout)?;
-        Ok(value)
-    }
-
-    /// Async twin of [`Self::channel_deposit_with_notes`]: fire the call and receive the typed
-    /// result in `callback` once it lands — the Rust analog of the C++
-    /// client's `channel_deposit_with_notesAsync`. The callback runs from the protocol
-    /// completion path (the module's Qt event loop), so it fires after
-    /// the current method returns, never inline.
-    pub fn channel_deposit_with_notes_async<F>(&self, channel_id_hex: &str, input_note_id_hexes: &serde_json::Value, metadata_hex: &str, change_public_key_hex: &str, funding_public_key_hexes: &serde_json::Value, max_tx_fee: &str, optional_tip_hex: &str, callback: F)
-    where
-        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
-    {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), input_note_id_hexes.clone(), serde_json::Value::from(metadata_hex), serde_json::Value::from(change_public_key_hex), funding_public_key_hexes.clone(), serde_json::Value::from(max_tx_fee), serde_json::Value::from(optional_tip_hex)]);
-        self.proxy.call_json_async("channel_deposit_with_notes", &args, move |result| {
-            callback(result.and_then(|value| Ok(value)));
-        });
-    }
-
-    /// [`Self::channel_deposit_with_notes_async`] with a per-call timeout — the async half of
-    /// [`Self::channel_deposit_with_notes_with_timeout`]. The bound applies to THIS call only;
-    /// nothing is stored on the client.
-    ///
-    /// A duration the protocol ABI cannot express (sub-millisecond, or
-    /// longer than ~24.8 days) is delivered to `callback` as
-    /// `LogosError::InvalidTimeout`, synchronously and with nothing sent,
-    /// which is how every other undispatchable async call is reported.
-    ///
-    /// STOPGAP, like its sync twin: Rust cannot overload
-    /// [`Self::channel_deposit_with_notes_async`], so the bounded form needs its own name until a
-    /// breaking release makes `timeout` a parameter of the one entry point.
-    pub fn channel_deposit_with_notes_async_with_timeout<F>(&self, channel_id_hex: &str, input_note_id_hexes: &serde_json::Value, metadata_hex: &str, change_public_key_hex: &str, funding_public_key_hexes: &serde_json::Value, max_tx_fee: &str, optional_tip_hex: &str, timeout: std::time::Duration, callback: F)
-    where
-        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
-    {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(channel_id_hex), input_note_id_hexes.clone(), serde_json::Value::from(metadata_hex), serde_json::Value::from(change_public_key_hex), funding_public_key_hexes.clone(), serde_json::Value::from(max_tx_fee), serde_json::Value::from(optional_tip_hex)]);
-        self.proxy.call_json_async_with_timeout("channel_deposit_with_notes", &args, timeout, move |result| {
             callback(result.and_then(|value| Ok(value)));
         });
     }
@@ -1723,8 +1534,8 @@ impl BlockchainModuleClient {
         });
     }
 
-    pub fn blend_join_as_core_node(&self, locator: &str, optional_service_note_id_hex: &str) -> Result<serde_json::Value, LogosError> {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(locator), serde_json::Value::from(optional_service_note_id_hex)]);
+    pub fn blend_join_as_core_node(&self, locator: &str, amount: &str) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(locator), serde_json::Value::from(amount)]);
         let value = self.proxy.call_json("blend_join_as_core_node", &args)?;
         Ok(value)
     }
@@ -1743,8 +1554,8 @@ impl BlockchainModuleClient {
     /// Rust has neither overloading nor default arguments, so the
     /// parameter would break every existing call site. STOPGAP — a later
     /// breaking release folds this back into the single entry point.
-    pub fn blend_join_as_core_node_with_timeout(&self, locator: &str, optional_service_note_id_hex: &str, timeout: std::time::Duration) -> Result<serde_json::Value, LogosError> {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(locator), serde_json::Value::from(optional_service_note_id_hex)]);
+    pub fn blend_join_as_core_node_with_timeout(&self, locator: &str, amount: &str, timeout: std::time::Duration) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(locator), serde_json::Value::from(amount)]);
         let value = self.proxy.call_json_with_timeout("blend_join_as_core_node", &args, timeout)?;
         Ok(value)
     }
@@ -1754,11 +1565,11 @@ impl BlockchainModuleClient {
     /// client's `blend_join_as_core_nodeAsync`. The callback runs from the protocol
     /// completion path (the module's Qt event loop), so it fires after
     /// the current method returns, never inline.
-    pub fn blend_join_as_core_node_async<F>(&self, locator: &str, optional_service_note_id_hex: &str, callback: F)
+    pub fn blend_join_as_core_node_async<F>(&self, locator: &str, amount: &str, callback: F)
     where
         F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
     {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(locator), serde_json::Value::from(optional_service_note_id_hex)]);
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(locator), serde_json::Value::from(amount)]);
         self.proxy.call_json_async("blend_join_as_core_node", &args, move |result| {
             callback(result.and_then(|value| Ok(value)));
         });
@@ -1776,11 +1587,11 @@ impl BlockchainModuleClient {
     /// STOPGAP, like its sync twin: Rust cannot overload
     /// [`Self::blend_join_as_core_node_async`], so the bounded form needs its own name until a
     /// breaking release makes `timeout` a parameter of the one entry point.
-    pub fn blend_join_as_core_node_async_with_timeout<F>(&self, locator: &str, optional_service_note_id_hex: &str, timeout: std::time::Duration, callback: F)
+    pub fn blend_join_as_core_node_async_with_timeout<F>(&self, locator: &str, amount: &str, timeout: std::time::Duration, callback: F)
     where
         F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
     {
-        let args = serde_json::Value::Array(vec![serde_json::Value::from(locator), serde_json::Value::from(optional_service_note_id_hex)]);
+        let args = serde_json::Value::Array(vec![serde_json::Value::from(locator), serde_json::Value::from(amount)]);
         self.proxy.call_json_async_with_timeout("blend_join_as_core_node", &args, timeout, move |result| {
             callback(result.and_then(|value| Ok(value)));
         });

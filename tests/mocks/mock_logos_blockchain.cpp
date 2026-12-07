@@ -22,9 +22,11 @@ std::string g_lastGeneratedLogsPath;
 // sentinel "<null>".
 std::string g_lastPowClaimAddress;
 
-// Same, for the tip passed to the most recent get_balance or
-// get_claimable_vouchers call.
+// Same, for the tip passed to the most recent get_balance call.
 std::string g_lastOptionalTip;
+
+// The amount passed to the most recent blend_join_as_core_node call.
+uint64_t g_lastBlendJoinAmount = 0;
 
 // Captures the callbacks passed to the subscription calls so tests can drive
 // the streams (including the NULL end-of-stream sentinel).
@@ -41,7 +43,6 @@ static uint8_t s_mockAddr1[32];
 static uint8_t s_mockAddr2[32];
 static uint8_t s_mockAddr3[32];
 static uint8_t* s_mockAddrs[] = { s_mockAddr0, s_mockAddr1, s_mockAddr2, s_mockAddr3 };
-static ClaimableVoucher s_mockClaimableVouchers[4];
 
 static OperationStatus make_status(int code) {
     OperationStatus s;
@@ -173,19 +174,12 @@ BalanceResult get_balance(LogosBlockchainNode* node, const uint8_t* address, con
     return result;
 }
 
-TransferHashResult transfer_funds(LogosBlockchainNode* node, const TransferFundsArguments* args) {
+FfiTransferFundsResult transfer_funds(LogosBlockchainNode* node, const TransferFundsArguments* args) {
     LOGOS_CMOCK_RECORD("transfer_funds");
-    TransferHashResult result;
-    memset(result.value, 0xAB, sizeof(Hash));
+    FfiTransferFundsResult result;
+    memset(result.value.hash, 0xAB, sizeof(Hash));
+    memset(result.value.recipient_note_nonce, 0xAC, sizeof(Hash));
     result.error = make_status(LOGOS_CMOCK_RETURN(int, "transfer_funds_error"));
-    return result;
-}
-
-FfiLeaderClaimResult leader_claim(LogosBlockchainNode* node) {
-    LOGOS_CMOCK_RECORD("leader_claim");
-    FfiLeaderClaimResult result;
-    memset(result.value, 0xEF, sizeof(TxHash));
-    result.error = make_status(LOGOS_CMOCK_RETURN(int, "leader_claim_error"));
     return result;
 }
 
@@ -212,39 +206,6 @@ KnownAddressesResult get_known_addresses(LogosBlockchainNode* node) {
 
 OperationStatus free_known_addresses(KnownAddresses addrs) {
     LOGOS_CMOCK_RECORD("free_known_addresses");
-    return make_status(0);
-}
-
-FfiClaimableVouchersResult get_claimable_vouchers(LogosBlockchainNode* node, const HeaderId* optional_tip) {
-    LOGOS_CMOCK_RECORD("get_claimable_vouchers");
-    record_optional_tip(optional_tip);
-    FfiClaimableVouchersResult result;
-    int err = LOGOS_CMOCK_RETURN(int, "get_claimable_vouchers_error");
-    result.error = make_status(err);
-    if (err == 0) {
-        int count = LOGOS_CMOCK_RETURN(int, "get_claimable_vouchers_count");
-        if (count > 4) count = 4;
-        memset(result.value.tip, 0xAA, sizeof(HeaderId));
-        for (int i = 0; i < count; ++i) {
-            memset(s_mockClaimableVouchers[i].commitment, 0x10 + i, sizeof(Hash));
-            memset(s_mockClaimableVouchers[i].nullifier, 0x20 + i, sizeof(Hash));
-        }
-        result.value.vouchers = s_mockClaimableVouchers;
-        result.value.len = static_cast<size_t>(count);
-        result.value.reward_amount = static_cast<uint64_t>(LOGOS_CMOCK_RETURN(int, "claimable_vouchers_reward_amount"));
-        result.value.total_claimable = result.value.reward_amount * static_cast<uint64_t>(count);
-    } else {
-        memset(result.value.tip, 0, sizeof(HeaderId));
-        result.value.vouchers = nullptr;
-        result.value.len = 0;
-        result.value.reward_amount = 0;
-        result.value.total_claimable = 0;
-    }
-    return result;
-}
-
-OperationStatus free_claimable_vouchers(ClaimableVouchers vouchers) {
-    LOGOS_CMOCK_RECORD("free_claimable_vouchers");
     return make_status(0);
 }
 
@@ -275,7 +236,7 @@ FfiWalletNotesResult get_wallet_notes(
         if (count > 4) count = 4;
         if (count < 0) count = 0;
         for (int i = 0; i < count; ++i) {
-            memset(s_mockNotes[i].id, 0x10 + i, sizeof(NoteId));
+            memset(s_mockNotes[i].commitment, 0x10 + i, sizeof(NoteCommitment));
             s_mockNotes[i].value = static_cast<uint64_t>(100 * (i + 1));
         }
         memset(result.value.tip, 0xFF, sizeof(HeaderId));
@@ -307,7 +268,12 @@ FfiLeaderAgedNotesResult get_leader_aged_notes(
         if (count > 4) count = 4;
         if (count < 0) count = 0;
         for (int i = 0; i < count; ++i) {
-            memset(s_mockLeaderAgedNotes[i].id, 0x10 + i, sizeof(NoteId));
+            memset(s_mockLeaderAgedNotes[i].commitment, 0x10 + i, sizeof(NoteCommitment));
+            // Notes cycle through the ledger, SDP and channel sets.
+            s_mockLeaderAgedNotes[i].note_set = NoteSet{};
+            s_mockLeaderAgedNotes[i].note_set.kind = static_cast<NoteSetKind>(i % 3);
+            if (s_mockLeaderAgedNotes[i].note_set.kind == Channel)
+                memset(s_mockLeaderAgedNotes[i].note_set.channel_id, 0xC0, 32);
             s_mockLeaderAgedNotes[i].value = static_cast<uint64_t>(100 * (i + 1));
             memset(s_mockLeaderAgedNotes[i].public_key, 0xAA + 0x11 * i, 32);
             result.value.total_value += s_mockLeaderAgedNotes[i].value;
@@ -349,23 +315,13 @@ FfiChannelDepositResult channel_deposit(LogosBlockchainNode* node, const Channel
     return result;
 }
 
-FfiChannelDepositResult channel_deposit_with_notes(
-    LogosBlockchainNode* node,
-    const ChannelDepositWithNotesArguments* arguments)
-{
-    LOGOS_CMOCK_RECORD("channel_deposit_with_notes");
-    FfiChannelDepositResult result;
-    memset(result.value, 0xDE, sizeof(Hash));
-    result.error = make_status(LOGOS_CMOCK_RETURN(int, "channel_deposit_with_notes_error"));
-    return result;
-}
-
 BlendHashResult blend_join_as_core_node(
     LogosBlockchainNode* node,
     const char* locator,
-    const uint8_t* locked_note_id)
+    uint64_t amount)
 {
-    LOGOS_CMOCK_RECORD(locked_note_id ? "blend_join_as_core_node" : "blend_join_as_core_node_without_note");
+    LOGOS_CMOCK_RECORD("blend_join_as_core_node");
+    g_lastBlendJoinAmount = amount;
     BlendHashResult result;
     memset(result.value, 0xCD, sizeof(Hash));
     result.error = make_status(LOGOS_CMOCK_RETURN(int, "blend_join_as_core_node_error"));
@@ -417,7 +373,7 @@ FfiBlendRewardsResult blend_rewards(const LogosBlockchainNode* node) {
     result.error = make_status(err);
     result.value = BlendRewards{};
     if (err == 0) {
-        memset(result.value.zk_id, 0xCC, sizeof(result.value.zk_id));
+        memset(result.value.note_pk, 0xCC, sizeof(result.value.note_pk));
         // A non-zero flag sets the estimate for activity epoch 4: a premium share of 600 out of 1500.
         if (LOGOS_CMOCK_RETURN(int, "blend_rewards_has_estimate") != 0) {
             result.value.estimate.is_some = true;
@@ -454,9 +410,11 @@ FfiBlendStatusResult blend_status(const LogosBlockchainNode* node) {
             declaration_status.first_epoch_in_snapshot = 7;
             Declaration& declaration = declaration_status.declaration;
             memset(declaration.provider_id, 0xD1, sizeof(declaration.provider_id));
-            memset(declaration.locked_note_id, 0xD3, sizeof(declaration.locked_note_id));
+            memset(declaration.service_note, 0xD3, sizeof(declaration.service_note));
             declaration.locators = {s_fakeLocators, 1};
             memset(declaration.zk_id, 0xD2, sizeof(declaration.zk_id));
+            memset(declaration.note_pk, 0xD4, sizeof(declaration.note_pk));
+            memset(declaration.note_stake_pk, 0xD5, sizeof(declaration.note_stake_pk));
             declaration.created_epoch = 5;
             ActivityStatus& activity = sdp.activity.value;
             sdp.activity.is_some = true;

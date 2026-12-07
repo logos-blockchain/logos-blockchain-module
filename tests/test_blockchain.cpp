@@ -404,27 +404,10 @@ LOGOS_TEST(wallet_transfer_funds_without_node_returns_error) {
     LOGOS_ASSERT_TRUE(contains(result.error, "not running"));
 }
 
-LOGOS_TEST(leader_claim_without_node_returns_error) {
-    auto t = LogosTestContext("blockchain_module");
-    LogosBlockchainModule module;
-    StdLogosResult result = module.leader_claim();
-    LOGOS_ASSERT_FALSE(result.success);
-    LOGOS_ASSERT_TRUE(contains(result.error, "not running"));
-}
-
 LOGOS_TEST(channel_deposit_without_node_returns_error) {
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
-    StdLogosResult result = module.channel_deposit(VALID_HEX, VALID_HEX, "100", "", "");
-    LOGOS_ASSERT_FALSE(result.success);
-    LOGOS_ASSERT_TRUE(contains(result.error, "not running"));
-}
-
-LOGOS_TEST(channel_deposit_with_notes_without_node_returns_error) {
-    auto t = LogosTestContext("blockchain_module");
-    LogosBlockchainModule module;
-    StdLogosResult result = module.channel_deposit_with_notes(
-        VALID_HEX, {VALID_HEX}, "", VALID_HEX, {VALID_HEX}, "0", "");
+    StdLogosResult result = module.channel_deposit(VALID_HEX, VALID_HEX, VALID_HEX, "100", "", "");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "not running"));
 }
@@ -454,7 +437,7 @@ LOGOS_TEST(wallet_get_known_addresses_without_node_returns_error) {
 LOGOS_TEST(blend_join_as_core_node_without_node_returns_error) {
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
-    StdLogosResult result = module.blend_join_as_core_node("locator1", VALID_HEX);
+    StdLogosResult result = module.blend_join_as_core_node("locator1", "1000");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "not running"));
 }
@@ -853,21 +836,21 @@ LOGOS_TEST(blend_join_rejects_empty_locator) {
     auto* module = createStartedModule(t, tmpDir);
     LOGOS_ASSERT_TRUE(module != nullptr);
 
-    StdLogosResult result = module->blend_join_as_core_node("", VALID_HEX);
+    StdLogosResult result = module->blend_join_as_core_node("", "1000");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "locator"));
     delete module;
 }
 
-LOGOS_TEST(blend_join_rejects_invalid_service_note_id) {
+LOGOS_TEST(blend_join_rejects_invalid_amount) {
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
     LOGOS_ASSERT_TRUE(module != nullptr);
 
-    StdLogosResult result = module->blend_join_as_core_node("locator1", "short");
+    StdLogosResult result = module->blend_join_as_core_node("locator1", "not_a_number");
     LOGOS_ASSERT_FALSE(result.success);
-    LOGOS_ASSERT_TRUE(contains(result.error, "service_note_id"));
+    LOGOS_ASSERT_TRUE(contains(result.error, "amount"));
     delete module;
 }
 
@@ -1009,7 +992,7 @@ LOGOS_TEST(wallet_get_balance_rejects_invalid_tip) {
     delete module;
 }
 
-LOGOS_TEST(wallet_transfer_funds_returns_tx_hash) {
+LOGOS_TEST(wallet_transfer_funds_returns_hash_and_nonce) {
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
     auto* module = createStartedModule(t, tmpDir);
@@ -1019,9 +1002,14 @@ LOGOS_TEST(wallet_transfer_funds_returns_tx_hash) {
 
     StdLogosResult result = module->wallet_transfer_funds(VALID_HEX, {VALID_HEX}, VALID_HEX, "500", "");
     LOGOS_ASSERT_TRUE(result.success);
-    std::string hash = result.value.get<std::string>();
-    LOGOS_ASSERT_EQ(static_cast<int>(hash.length()), 64);
-    LOGOS_ASSERT_TRUE(contains(hash.substr(0, 2), "ab"));
+    std::string json = result.value.get<std::string>();
+    std::string hash, nonce;
+    for (int i = 0; i < 32; ++i) {
+        hash += "ab";
+        nonce += "ac";
+    }
+    LOGOS_ASSERT_TRUE(contains(json, "\"hash\":\"" + hash + "\""));
+    LOGOS_ASSERT_TRUE(contains(json, "\"recipient_note_nonce\":\"" + nonce + "\""));
     LOGOS_ASSERT(t.cFunctionCalled("transfer_funds"));
     delete module;
 }
@@ -1053,36 +1041,6 @@ LOGOS_TEST(wallet_transfer_funds_returns_error_on_ffi_failure) {
     delete module;
 }
 
-LOGOS_TEST(leader_claim_returns_tx_hash) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    t.mockCFunction("leader_claim_error").returns(0);
-
-    StdLogosResult result = module->leader_claim();
-    LOGOS_ASSERT_TRUE(result.success);
-    std::string hash = result.value.get<std::string>();
-    LOGOS_ASSERT_EQ(static_cast<int>(hash.length()), 64);
-    LOGOS_ASSERT_TRUE(hash.substr(0, 2) == "ef");
-    LOGOS_ASSERT(t.cFunctionCalled("leader_claim"));
-    delete module;
-}
-
-LOGOS_TEST(leader_claim_returns_error_on_ffi_failure) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    t.mockCFunction("leader_claim_error").returns(1);
-
-    StdLogosResult result = module->leader_claim();
-    LOGOS_ASSERT_FALSE(result.success);
-    delete module;
-}
-
 LOGOS_TEST(channel_deposit_returns_tx_hash) {
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
@@ -1091,7 +1049,7 @@ LOGOS_TEST(channel_deposit_returns_tx_hash) {
 
     t.mockCFunction("channel_deposit_error").returns(0);
 
-    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, "500", "", "");
+    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, VALID_HEX, "500", "", "");
     LOGOS_ASSERT_TRUE(result.success);
     std::string hash = result.value.get<std::string>();
     LOGOS_ASSERT_EQ(static_cast<int>(hash.length()), 64);
@@ -1108,7 +1066,7 @@ LOGOS_TEST(channel_deposit_with_metadata_and_tip) {
 
     t.mockCFunction("channel_deposit_error").returns(0);
 
-    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, "100", "deadbeef", VALID_HEX);
+    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, VALID_HEX, "100", "deadbeef", VALID_HEX);
     LOGOS_ASSERT_TRUE(result.success);
     LOGOS_ASSERT_EQ(static_cast<int>(result.value.get<std::string>().length()), 64);
     delete module;
@@ -1122,7 +1080,7 @@ LOGOS_TEST(channel_deposit_returns_error_on_ffi_failure) {
 
     t.mockCFunction("channel_deposit_error").returns(1);
 
-    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, "100", "", "");
+    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, VALID_HEX, "100", "", "");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "mock error"));
     delete module;
@@ -1134,7 +1092,7 @@ LOGOS_TEST(channel_deposit_rejects_invalid_amount) {
     auto* module = createStartedModule(t, tmpDir);
     LOGOS_ASSERT_TRUE(module != nullptr);
 
-    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, "not_a_number", "", "");
+    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, VALID_HEX, "not_a_number", "", "");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "amount"));
     delete module;
@@ -1146,7 +1104,7 @@ LOGOS_TEST(channel_deposit_rejects_zero_amount) {
     auto* module = createStartedModule(t, tmpDir);
     LOGOS_ASSERT_TRUE(module != nullptr);
 
-    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, "0", "", "");
+    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, VALID_HEX, "0", "", "");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "amount"));
     delete module;
@@ -1158,7 +1116,7 @@ LOGOS_TEST(channel_deposit_rejects_invalid_channel_id) {
     auto* module = createStartedModule(t, tmpDir);
     LOGOS_ASSERT_TRUE(module != nullptr);
 
-    StdLogosResult result = module->channel_deposit("bad", VALID_HEX, "100", "", "");
+    StdLogosResult result = module->channel_deposit("bad", VALID_HEX, VALID_HEX, "100", "", "");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "channel_id"));
     delete module;
@@ -1170,9 +1128,21 @@ LOGOS_TEST(channel_deposit_rejects_invalid_funding_key) {
     auto* module = createStartedModule(t, tmpDir);
     LOGOS_ASSERT_TRUE(module != nullptr);
 
-    StdLogosResult result = module->channel_deposit(VALID_HEX, "short", "100", "", "");
+    StdLogosResult result = module->channel_deposit(VALID_HEX, "short", VALID_HEX, "100", "", "");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "funding_public_key"));
+    delete module;
+}
+
+LOGOS_TEST(channel_deposit_rejects_invalid_holder_key) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, "short", "100", "", "");
+    LOGOS_ASSERT_FALSE(result.success);
+    LOGOS_ASSERT_TRUE(contains(result.error, "holder_public_key"));
     delete module;
 }
 
@@ -1182,7 +1152,7 @@ LOGOS_TEST(channel_deposit_rejects_invalid_metadata) {
     auto* module = createStartedModule(t, tmpDir);
     LOGOS_ASSERT_TRUE(module != nullptr);
 
-    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, "100", "xyz", "");
+    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, VALID_HEX, "100", "xyz", "");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "metadata"));
     delete module;
@@ -1194,7 +1164,7 @@ LOGOS_TEST(channel_deposit_rejects_invalid_optional_tip) {
     auto* module = createStartedModule(t, tmpDir);
     LOGOS_ASSERT_TRUE(module != nullptr);
 
-    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, "100", "", "bad_tip");
+    StdLogosResult result = module->channel_deposit(VALID_HEX, VALID_HEX, VALID_HEX, "100", "", "bad_tip");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "tip"));
     delete module;
@@ -1216,6 +1186,9 @@ LOGOS_TEST(wallet_get_notes_returns_json_on_success) {
     LOGOS_ASSERT_TRUE(contains(json, "\"notes\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"value\":\"100\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"value\":\"200\""));
+    std::string commitment;
+    for (int i = 0; i < 32; ++i) commitment += "10";
+    LOGOS_ASSERT_TRUE(contains(json, "\"commitment\":\"" + commitment + "\""));
     LOGOS_ASSERT(t.cFunctionCalled("get_wallet_notes"));
     LOGOS_ASSERT(t.cFunctionCalled("free_wallet_notes"));
     delete module;
@@ -1269,7 +1242,7 @@ LOGOS_TEST(wallet_get_leader_aged_notes_returns_json_on_success) {
     LOGOS_ASSERT_TRUE(module != nullptr);
 
     t.mockCFunction("get_leader_aged_notes_error").returns(0);
-    t.mockCFunction("get_leader_aged_notes_count").returns(2);
+    t.mockCFunction("get_leader_aged_notes_count").returns(3);
 
     StdLogosResult result = module->wallet_get_leader_aged_notes("");
     LOGOS_ASSERT_TRUE(result.success);
@@ -1279,7 +1252,16 @@ LOGOS_TEST(wallet_get_leader_aged_notes_returns_json_on_success) {
     LOGOS_ASSERT_TRUE(contains(json, "\"value\":\"200\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"public_key\":\"" + std::string(64, 'a') + "\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"public_key\":\"" + std::string(64, 'b') + "\""));
-    LOGOS_ASSERT_TRUE(contains(json, "\"total_value\":\"300\""));
+    LOGOS_ASSERT_TRUE(contains(json, "\"total_value\":\"600\""));
+    std::string commitment, channel_id;
+    for (int k = 0; k < 32; ++k) {
+        commitment += "10";
+        channel_id += "c0";
+    }
+    LOGOS_ASSERT_TRUE(contains(json, "\"commitment\":\"" + commitment + "\""));
+    LOGOS_ASSERT_TRUE(contains(json, "\"note_set\":\"ledger\""));
+    LOGOS_ASSERT_TRUE(contains(json, "\"note_set\":\"sdp\""));
+    LOGOS_ASSERT_TRUE(contains(json, "\"note_set\":\"channel:" + channel_id + "\""));
     LOGOS_ASSERT(t.cFunctionCalled("get_leader_aged_notes"));
     LOGOS_ASSERT(t.cFunctionCalled("free_leader_aged_notes"));
     delete module;
@@ -1326,91 +1308,6 @@ LOGOS_TEST(wallet_get_leader_aged_notes_rejects_invalid_optional_tip) {
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "optional tip"));
     LOGOS_ASSERT_FALSE(t.cFunctionCalled("get_leader_aged_notes"));
-    delete module;
-}
-
-LOGOS_TEST(channel_deposit_with_notes_returns_tx_hash) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    t.mockCFunction("channel_deposit_with_notes_error").returns(0);
-
-    StdLogosResult result = module->channel_deposit_with_notes(
-        VALID_HEX, {VALID_HEX}, "deadbeef", VALID_HEX, {VALID_HEX}, "1000", "");
-    LOGOS_ASSERT_TRUE(result.success);
-    std::string hash = result.value.get<std::string>();
-    LOGOS_ASSERT_EQ(static_cast<int>(hash.length()), 64);
-    LOGOS_ASSERT_TRUE(hash.substr(0, 2) == "de");
-    LOGOS_ASSERT(t.cFunctionCalled("channel_deposit_with_notes"));
-    delete module;
-}
-
-LOGOS_TEST(channel_deposit_with_notes_returns_error_on_ffi_failure) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    t.mockCFunction("channel_deposit_with_notes_error").returns(1);
-
-    StdLogosResult result = module->channel_deposit_with_notes(
-        VALID_HEX, {VALID_HEX}, "", VALID_HEX, {VALID_HEX}, "0", "");
-    LOGOS_ASSERT_FALSE(result.success);
-    LOGOS_ASSERT_TRUE(contains(result.error, "mock error"));
-    delete module;
-}
-
-LOGOS_TEST(channel_deposit_with_notes_rejects_empty_notes) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    StdLogosResult result = module->channel_deposit_with_notes(
-        VALID_HEX, {}, "", VALID_HEX, {VALID_HEX}, "0", "");
-    LOGOS_ASSERT_FALSE(result.success);
-    LOGOS_ASSERT_TRUE(contains(result.error, "input note"));
-    delete module;
-}
-
-LOGOS_TEST(channel_deposit_with_notes_rejects_invalid_note_id) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    StdLogosResult result = module->channel_deposit_with_notes(
-        VALID_HEX, {"bad"}, "", VALID_HEX, {VALID_HEX}, "0", "");
-    LOGOS_ASSERT_FALSE(result.success);
-    LOGOS_ASSERT_TRUE(contains(result.error, "input note id"));
-    delete module;
-}
-
-LOGOS_TEST(channel_deposit_with_notes_rejects_empty_funding_keys) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    StdLogosResult result = module->channel_deposit_with_notes(
-        VALID_HEX, {VALID_HEX}, "", VALID_HEX, {}, "0", "");
-    LOGOS_ASSERT_FALSE(result.success);
-    LOGOS_ASSERT_TRUE(contains(result.error, "funding public key"));
-    delete module;
-}
-
-LOGOS_TEST(channel_deposit_with_notes_rejects_invalid_max_tx_fee) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    StdLogosResult result = module->channel_deposit_with_notes(
-        VALID_HEX, {VALID_HEX}, "", VALID_HEX, {VALID_HEX}, "not_a_number", "");
-    LOGOS_ASSERT_FALSE(result.success);
-    LOGOS_ASSERT_TRUE(contains(result.error, "max_tx_fee"));
     delete module;
 }
 
@@ -1472,91 +1369,6 @@ LOGOS_TEST(wallet_get_known_addresses_returns_error_on_ffi_failure) {
 
     StdLogosResult result = module->wallet_get_known_addresses();
     LOGOS_ASSERT_FALSE(result.success);
-    delete module;
-}
-
-LOGOS_TEST(wallet_get_claimable_vouchers_returns_json) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    t.mockCFunction("get_claimable_vouchers_error").returns(0);
-    t.mockCFunction("get_claimable_vouchers_count").returns(2);
-
-    StdLogosResult result = module->wallet_get_claimable_vouchers(std::nullopt);
-    LOGOS_ASSERT_TRUE(result.success);
-    std::string json = result.value.get<std::string>();
-    LOGOS_ASSERT_TRUE(contains(json, "\"vouchers\""));
-    LOGOS_ASSERT_TRUE(contains(json, std::string(64, 'a')));
-    LOGOS_ASSERT_TRUE(contains(json, std::string(64, '1')));
-    LOGOS_ASSERT_TRUE(contains(json, "20202020"));
-    LOGOS_ASSERT(t.cFunctionCalled("get_claimable_vouchers"));
-    LOGOS_ASSERT(t.cFunctionCalled("free_claimable_vouchers"));
-    delete module;
-}
-
-LOGOS_TEST(wallet_get_claimable_vouchers_reports_rewards) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    t.mockCFunction("get_claimable_vouchers_error").returns(0);
-    t.mockCFunction("get_claimable_vouchers_count").returns(3);
-    t.mockCFunction("claimable_vouchers_reward_amount").returns(250);
-
-    StdLogosResult result = module->wallet_get_claimable_vouchers(std::nullopt);
-    LOGOS_ASSERT_TRUE(result.success);
-    std::string json = result.value.get<std::string>();
-    LOGOS_ASSERT_TRUE(contains(json, "\"reward_amount\":\"250\""));
-    LOGOS_ASSERT_TRUE(contains(json, "\"total_claimable\":\"750\""));
-    delete module;
-}
-
-LOGOS_TEST(wallet_get_claimable_vouchers_returns_error_on_ffi_failure) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    t.mockCFunction("get_claimable_vouchers_error").returns(1);
-
-    StdLogosResult result = module->wallet_get_claimable_vouchers(std::nullopt);
-    LOGOS_ASSERT_FALSE(result.success);
-    LOGOS_ASSERT_TRUE(contains(result.error, "mock error"));
-    delete module;
-}
-
-LOGOS_TEST(wallet_get_claimable_vouchers_forwards_tip) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    t.mockCFunction("get_claimable_vouchers_error").returns(0);
-    t.mockCFunction("get_claimable_vouchers_count").returns(0);
-
-    LOGOS_ASSERT_TRUE(module->wallet_get_claimable_vouchers(std::nullopt).success);
-    LOGOS_ASSERT_EQ(g_lastOptionalTip, std::string("<null>"));
-
-    LOGOS_ASSERT_TRUE(module->wallet_get_claimable_vouchers("").success);
-    LOGOS_ASSERT_EQ(g_lastOptionalTip, std::string("<null>"));
-
-    LOGOS_ASSERT_TRUE(module->wallet_get_claimable_vouchers(std::string(64, 'a')).success);
-    LOGOS_ASSERT_EQ(g_lastOptionalTip, std::string(32, static_cast<char>(0xAA)));
-    delete module;
-}
-
-LOGOS_TEST(wallet_get_claimable_vouchers_rejects_invalid_tip) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    StdLogosResult result = module->wallet_get_claimable_vouchers("abcd");
-    LOGOS_ASSERT_FALSE(result.success);
-    LOGOS_ASSERT_TRUE(contains(result.error, "Invalid optional tip"));
     delete module;
 }
 
@@ -1660,6 +1472,8 @@ LOGOS_TEST(get_channel_state_returns_error_on_ffi_failure) {
 
 // Blend
 
+extern uint64_t g_lastBlendJoinAmount;
+
 LOGOS_TEST(blend_join_as_core_node_returns_declaration_id) {
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
@@ -1668,28 +1482,14 @@ LOGOS_TEST(blend_join_as_core_node_returns_declaration_id) {
 
     t.mockCFunction("blend_join_as_core_node_error").returns(0);
 
-    StdLogosResult result = module->blend_join_as_core_node("locator1", VALID_HEX);
+    StdLogosResult result = module->blend_join_as_core_node("locator1", "1000");
     LOGOS_ASSERT_TRUE(result.success);
     // Mock fills hash with 0xCD -> hex "cdcd...cd" (64 chars)
     std::string declarationId = result.value.get<std::string>();
     LOGOS_ASSERT_EQ(static_cast<int>(declarationId.length()), 64);
     LOGOS_ASSERT_TRUE(declarationId.substr(0, 2) == "cd");
     LOGOS_ASSERT(t.cFunctionCalled("blend_join_as_core_node"));
-    delete module;
-}
-
-LOGOS_TEST(blend_join_as_core_node_lets_the_node_pick_the_note_when_none_is_given) {
-    auto t = LogosTestContext("blockchain_module");
-    TempDir tmpDir;
-    auto* module = createStartedModule(t, tmpDir);
-    LOGOS_ASSERT_TRUE(module != nullptr);
-
-    t.mockCFunction("blend_join_as_core_node_error").returns(0);
-
-    StdLogosResult result = module->blend_join_as_core_node("locator1", "");
-    LOGOS_ASSERT_TRUE(result.success);
-    LOGOS_ASSERT(t.cFunctionCalled("blend_join_as_core_node_without_note"));
-    LOGOS_ASSERT_FALSE(t.cFunctionCalled("blend_join_as_core_node"));
+    LOGOS_ASSERT_TRUE(g_lastBlendJoinAmount == 1000);
     delete module;
 }
 
@@ -1701,7 +1501,7 @@ LOGOS_TEST(blend_join_as_core_node_returns_error_on_ffi_failure) {
 
     t.mockCFunction("blend_join_as_core_node_error").returns(1);
 
-    StdLogosResult result = module->blend_join_as_core_node("locator1", VALID_HEX);
+    StdLogosResult result = module->blend_join_as_core_node("locator1", "1000");
     LOGOS_ASSERT_FALSE(result.success);
     delete module;
 }
@@ -1833,9 +1633,9 @@ LOGOS_TEST(blend_rewards_returns_estimate) {
     StdLogosResult result = module->blend_rewards();
     LOGOS_ASSERT_TRUE(result.success);
     std::string json = result.value.get<std::string>();
-    std::string zk_id;
-    for (int i = 0; i < 32; ++i) zk_id += "cc";
-    LOGOS_ASSERT_TRUE(contains(json, "\"zk_id\":\"" + zk_id + "\""));
+    std::string note_pk;
+    for (int i = 0; i < 32; ++i) note_pk += "cc";
+    LOGOS_ASSERT_TRUE(contains(json, "\"note_pk\":\"" + note_pk + "\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"activity_epoch\":4"));
     LOGOS_ASSERT_TRUE(contains(json, "\"pool\":\"1500\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"network\":{\"proofs\":4,\"size\":5}"));
@@ -1887,13 +1687,21 @@ LOGOS_TEST(blend_status_reports_a_core_node) {
     StdLogosResult result = module->blend_status();
     LOGOS_ASSERT_TRUE(result.success);
     std::string json = result.value.get<std::string>();
-    std::string declaration_id;
-    for (int i = 0; i < 32; ++i) declaration_id += "d0";
+    std::string declaration_id, service_note, note_pk, note_stake_pk;
+    for (int i = 0; i < 32; ++i) {
+        declaration_id += "d0";
+        service_note += "d3";
+        note_pk += "d4";
+        note_stake_pk += "d5";
+    }
     LOGOS_ASSERT_TRUE(
         contains(json, "\"core\":{\"epoch_peers\":{\"healthy\":3,\"total\":4},\"tokens_collected_in_current_epoch\":12}"));
     LOGOS_ASSERT_TRUE(contains(json, "\"declaration_state\":\"active\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"current_epoch\":9"));
     LOGOS_ASSERT_TRUE(contains(json, "\"id\":\"" + declaration_id + "\""));
+    LOGOS_ASSERT_TRUE(contains(json, "\"service_note\":\"" + service_note + "\""));
+    LOGOS_ASSERT_TRUE(contains(json, "\"note_pk\":\"" + note_pk + "\""));
+    LOGOS_ASSERT_TRUE(contains(json, "\"note_stake_pk\":\"" + note_stake_pk + "\""));
     LOGOS_ASSERT_TRUE(contains(json, "\"locators\":[\"/ip4/1.2.3.4/udp/3000/quic-v1\"]"));
     LOGOS_ASSERT_TRUE(contains(json, "\"created_epoch\":5"));
     LOGOS_ASSERT_TRUE(contains(json, "\"first_epoch_in_snapshot\":7"));
