@@ -114,12 +114,13 @@ struct NodeConfig {
 };
 
 struct Note {
-    Bytes32 id{};
+    Bytes32 id{}; // its commitment
     uint64_t value = 0;
     Bytes32 pk{};
     uint64_t createdSlot = 0;
     bool service = false; // staked in an SDP declaration
     bool channel = false; // deposited into a channel
+    Bytes32 nonce{};
 };
 
 struct Ticket {
@@ -140,6 +141,7 @@ struct Declaration {
     uint64_t nonce = 0;
     bool withdrawalPosted = false;
     std::optional<uint32_t> withdrawAt; // set once the withdrawal lands
+    std::optional<Note> withdrawOutput; // the stake, until it is released
 };
 
 struct PendingTx {
@@ -357,8 +359,12 @@ private:
                        std::vector<Note>& picked, uint64_t& feeOut, uint64_t& available,
                        const std::set<Bytes32>& exclude = {}, size_t transferOutputs = 1) const;
     Bytes32 txHash(const json& ops);
-    Bytes32 enqueue(json ops, json proofs, std::set<Bytes32> reserves, bool viaBlend = false,
-                    const Bytes32* hash = nullptr);
+    Bytes32 enqueue(json ops, json proofs, std::set<Bytes32> reserves, bool viaBlend = false);
+    json txJson(const json& ops, const json& proofs) const;
+    std::string commitmentRoot() const;
+    Note newNote(uint64_t value, const Bytes32& pk);
+    json spend(const std::vector<Note>& inputs, const std::vector<std::pair<uint64_t, Bytes32>>& outputs);
+    json noteSetUpdates(uint64_t slot, const json& events) const;
     bool applyTx(const PendingTx& tx, uint64_t slot, json& events, std::string& why);
     bool applyTxUnchecked(const PendingTx& tx, uint64_t slot, json& events, std::string& why);
     bool memberOf(uint32_t epoch) const;
@@ -404,6 +410,7 @@ private:
 
     // ledger (only this node's notes are tracked)
     std::map<Bytes32, Note> m_notes;
+    std::map<Bytes32, Note> m_openings;     // commitments this node made that are not on-chain yet
     std::map<Bytes32, uint64_t> m_reserved; // note -> release at height (0 = while in flight)
     std::vector<PendingTx> m_mempool;
     std::map<uint64_t, json> m_includedTxs; // slot -> [ {hash, ops, proofs} ]

@@ -85,7 +85,7 @@ exact shapes and where each one comes from.
   - The stake leaves `wallet_get_notes` and the balance until it unlocks.
   - `blend_withdraw` fails right away unless Online, and with `NotFound` without a
     declaration in the ledger. A withdrawal landing in epoch E drops the node from
-    the core set at E+2 and unlocks the stake note at E+3.
+    the core set at E+2 and pays the stake to the SDP funding key at E+3.
   - `blend_rewards` fails right away unless Online.
   - `blend_status` fails right away unless Online.
 
@@ -112,8 +112,9 @@ Environment variables, read when the node starts:
 - Forks and reorgs: every block is canonical.
 - The genesis block's contents: it has no transactions.
 - Other providers' declarations beyond the deployment's genesis ones.
-- Exact tx hashes, note ids and fees: they have the right shapes and magnitudes,
+- Exact tx hashes, commitments, nullifiers, proofs and fees: they have the right shapes and magnitudes,
   not the real hash functions.
-- Withdrawing a declaration: the C API has no call for it.
+- Submitted transactions that spend notes this node does not hold. The mock can't
+  link their nullifiers to notes, so the ledger drops them.
 - Stream lag: the new-blocks and LIB streams never end because the consumer is
   slow.

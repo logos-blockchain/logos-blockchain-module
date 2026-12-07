@@ -93,8 +93,52 @@ json intArray(const Bytes32& b) {
     return a;
 }
 
-json zkSig(uint64_t s) {
-    return {{"ZkSig", {{"pi_a", hexOf(s + 1, 32)}, {"pi_b", hexOf(s + 2, 64)}, {"pi_c", hexOf(s + 3, 32)}}}};
+json intArray(const Bytes32& b, const Bytes32& c) {
+    json a = intArray(b);
+    for (uint8_t v : c)
+        a.push_back(v);
+    return a;
+}
+
+// LB rejects a proof whose coordinates are not below the field modulus.
+std::string proofHex(uint64_t seed, size_t coordinates) {
+    std::string out;
+    for (size_t i = 0; i < coordinates; ++i)
+        out += hex(fr(seed, 41, i));
+    return out;
+}
+
+json groth16(uint64_t s) {
+    return {{"pi_a", proofHex(s + 1, 1)}, {"pi_b", proofHex(s + 2, 2)}, {"pi_c", proofHex(s + 3, 1)}};
+}
+
+json zkTransfer(uint64_t s) { return {{"ZkTransfer", groth16(s)}}; }
+
+json zkAndEd25519(uint64_t s) {
+    return {{"ZkAndEd25519Sigs", {{"zk_proof", groth16(s)}, {"ed25519_sig", hexOf(s, 64)}}}};
+}
+
+// ---- notes ---------------------------------------------------------------
+
+Note makeNote(uint64_t value, const Bytes32& nonce, const Bytes32& pk) {
+    Note n;
+    n.id = fr(fold(nonce) ^ fold(pk), 42, value);
+    n.value = value;
+    n.pk = pk;
+    n.nonce = nonce;
+    return n;
+}
+
+json noteJson(const Note& n) {
+    return {{"value", n.value}, {"nonce", hex(n.nonce)}, {"public_key", hex(n.pk)}, {"stake_public_key", hex(n.pk)}};
+}
+
+Bytes32 nullifierOf(const Bytes32& commitment) { return fr(fold(commitment), 43, 0); }
+
+std::string nullifierOf(const std::string& commitment) {
+    Bytes32 b{};
+    parseHex32(commitment, b);
+    return hex(nullifierOf(b));
 }
 
 // ---- libp2p PeerId of an ed25519 public key ------------------------------
@@ -387,7 +431,7 @@ uint64_t execGas(const json& op) {
         return 590;
     case 32:
         return 646;
-    case 64:
+    case 48:
         return 1;
     case 16:
         return 56 * op["payload"].value("configuration_threshold", 1);
@@ -400,13 +444,14 @@ uint64_t opBytes(const json& op) {
     const json& p = op["payload"];
     switch (op.value("opcode", -1)) {
     case 0:
-        return 8 + 32 * p.value("inputs", json::array()).size() + 40 * p.value("outputs", json::array()).size();
+        return 48 + 32 * (p.value("inputs", json::array()).size() + p.value("outputs", json::array()).size());
     case 18:
-        return 40 + 32 * p.value("inputs", json::array()).size() + p.value("metadata", json::array()).size();
+        return 80 + 32 * (p.value("inputs", json::array()).size() + p.value("outputs", json::array()).size()) +
+               p.value("metadata", json::array()).size();
     case 17:
         return 100 + p.value("inscription", std::string()).size() / 2;
     case 32:
-        return 140 + 64 * p.value("locators", json::array()).size();
+        return 260 + 64 * p.value("locators", json::array()).size();
     case 34:
         return 400;
     default:
@@ -415,8 +460,10 @@ uint64_t opBytes(const json& op) {
 }
 
 uint64_t proofBytes(const json& proof) {
-    if (proof.contains("ZkSig"))
+    if (proof.contains("ZkTransfer"))
         return 128;
+    if (proof.contains("ChannelInscribe"))
+        return 64 + 128 * proof["ChannelInscribe"].value("step_proofs", json::array()).size();
     if (proof.contains("Ed25519Sig"))
         return 64;
     if (proof.contains("ZkAndEd25519Sigs"))
@@ -426,16 +473,37 @@ uint64_t proofBytes(const json& proof) {
     return 1;
 }
 
-json transferOp(const std::vector<Note>& inputs, const std::vector<std::pair<uint64_t, Bytes32>>& outputs) {
-    json in = json::array(), out = json::array();
+json transferOp(const std::vector<Note>& inputs, const std::vector<std::string>& outputs, uint64_t excess = 0,
+                const std::string& root = {}) {
+    json in = json::array();
     for (const auto& n : inputs)
-        in.push_back(hex(n.id));
-    for (const auto& [value, pk] : outputs)
-        out.push_back({{"value", value}, {"pk", hex(pk)}});
-    return {{"opcode", 0}, {"payload", {{"inputs", in}, {"outputs", out}}}};
+        in.push_back(hex(nullifierOf(n.id)));
+    return {{"opcode", 0},
+            {"payload",
+             {{"inputs", in}, {"outputs", outputs}, {"commitment_merkle_root", root}, {"excess_value", excess}}}};
+}
+
+// The note a PoW claim mints.
+Note powNote(const std::string& pkHex, const json& blockHash, uint64_t value) {
+    Bytes32 pk{};
+    parseHex32(pkHex, pk);
+    return makeNote(value, fr(std::hash<std::string>{}(pkHex + blockHash.dump()), 17, 0), pk);
+}
+
+// The stake an SDP declaration creates.
+Note serviceNote(const json& declare) {
+    Bytes32 pk{};
+    parseHex32(declare["note_pk"].get<std::string>(), pk);
+    Note n = makeNote(declare["amount"].get<uint64_t>(),
+                      fr(std::hash<std::string>{}(declare["inputs"].dump()), 44, 0), pk);
+    n.service = true;
+    return n;
 }
 
 bool validFr(const Bytes32& b) { return b[31] <= 0x30; }
+
+// Bump when the saved chain changes shape. 2: private UTXOs.
+constexpr int kStateVersion = 2;
 
 thread_local bool t_inCallback = false;
 
@@ -623,7 +691,7 @@ json Node::headerJson(size_t index, bool withId) const {
     h["slot"] = slot;
     h["body_root"] = hex(bytes(m_params.seed, 3, slot));
     h["proof_of_leadership"] = {
-        {"proof", hexOf(key(m_params.seed, 4, slot), 128)},
+        {"proof", proofHex(key(m_params.seed, 4, slot), 4)},
         {"entropy_contribution", hex(fr(m_params.seed, 5, slot))},
         {"reward_commitment", hex(fr(m_params.seed, 7, slot))},
         {"reward_value", leaderReward(slot)},
@@ -640,14 +708,13 @@ json Node::backgroundTxs(uint64_t slot) const {
     for (int i = 0; i < n; ++i) {
         const uint64_t s = key(m_params.seed, 9, slot, i);
         const int inputs = 1 + static_cast<int>(s % 2);
-        json in = json::array(), out = json::array();
+        std::vector<Note> in(inputs);
         for (int j = 0; j < inputs; ++j)
-            in.push_back(hex(fr(s, 1, j)));
-        const uint64_t value = 1000 + (mix(s) % 5000000);
-        out.push_back({{"value", value}, {"pk", hex(fr(s, 2, 0))}});
-        out.push_back({{"value", mix(s + 1) % 90000000}, {"pk", hex(fr(s, 2, 1))}});
-        json ops = json::array({{{"opcode", 0}, {"payload", {{"inputs", in}, {"outputs", out}}}}});
-        txs.push_back({{"hash", hex(bytes(s, 3, 0))}, {"ops", ops}, {"proofs", json::array({zkSig(s)})}});
+            in[j].id = fr(s, 1, j);
+        json ops = json::array({transferOp(in, {hex(fr(s, 2, 0)), hex(fr(s, 2, 1))}, 0, hex(fr(s, 2, 2)))});
+        const json proofs = json::array({zkTransfer(s)});
+        ops[0]["payload"]["excess_value"] = fee(ops, proofs);
+        txs.push_back({{"hash", hex(bytes(s, 3, 0))}, {"ops", ops}, {"proofs", proofs}});
     }
     return txs;
 }
@@ -663,11 +730,9 @@ json Node::txsAt(uint64_t slot) const {
 json Node::blockCore(size_t index, bool withTxId) const {
     json txs = json::array();
     for (const auto& t : txsAt(m_chain[index])) {
-        json tx = json::object();
+        json tx = txJson(t["ops"], t["proofs"]);
         if (withTxId)
             tx["id"] = t["hash"];
-        tx["mantle_tx"] = {{"ops", t["ops"]}};
-        tx["ops_proofs"] = t["proofs"];
         txs.push_back(tx);
     }
     return {{"header", headerJson(index, false)},
@@ -677,8 +742,11 @@ json Node::blockCore(size_t index, bool withTxId) const {
 
 json Node::blockProcessed(size_t index) const {
     json txs = json::array();
-    for (const auto& t : txsAt(m_chain[index]))
-        txs.push_back({{"mantle_tx", {{"hash", t["hash"]}, {"ops", t["ops"]}}}, {"ops_proofs", t["proofs"]}});
+    for (const auto& t : txsAt(m_chain[index])) {
+        json tx = txJson(t["ops"], t["proofs"]);
+        tx["mantle_tx"]["hash"] = t["hash"];
+        txs.push_back(tx);
+    }
     return {{"block", {{"header", headerJson(index, true)}, {"uncle_headers", json::array()}, {"transactions", txs}}},
             {"tip", hex(blockId(m_chain[index]))},
             {"tip_slot", m_chain[index]},
@@ -825,7 +893,7 @@ void Node::processBlock(size_t index, std::vector<Emitted>& out) {
             for (const auto& id : tx.reserves)
                 m_reserved[id] = index + m_cfg.pendingNoteExpiryBlocks;
             for (const auto& op : tx.ops)
-                if (op.value("opcode", -1) == 64)
+                if (op.value("opcode", -1) == 48)
                     for (const auto& t : m_tickets)
                         if (hex(t.pk) == op["payload"].value("public_key", std::string()))
                             m_ticketsInFlight.erase(t.nullifier);
@@ -834,9 +902,6 @@ void Node::processBlock(size_t index, std::vector<Emitted>& out) {
             it->second.second = nowMs();
     }
     m_mempool = std::move(keep);
-    if (const uint64_t reward = ours ? leaderReward(slot) : 0)
-        events.push_back(
-            {{"Block", {{"LeaderRewardPaid", {{"commitment", hex(fr(m_params.seed, 7, slot))}, {"value", reward}}}}}});
     if (!events.empty())
         m_events[slot] = events;
     m_tip = index;
@@ -848,8 +913,7 @@ void Node::processBlock(size_t index, std::vector<Emitted>& out) {
     if (m_mode == Mode::Online && atHead) {
         const int64_t now = nowMs();
         for (const auto& t : backgroundTxs(slot))
-            m_txIndex[t["hash"].get<std::string>()] = {
-                json{{"mantle_tx", {{"ops", t["ops"]}}}, {"ops_proofs", t["proofs"]}}.dump(), now};
+            m_txIndex[t["hash"].get<std::string>()] = {txJson(t["ops"], t["proofs"]).dump(), now};
         for (auto it = m_txIndex.begin(); it != m_txIndex.end();)
             it = (it->second.second != 0 && now - it->second.second > 600000) ? m_txIndex.erase(it) : std::next(it);
 
@@ -886,12 +950,21 @@ bool Node::memberOf(uint32_t epoch) const {
 }
 
 void Node::onEpochStart(uint32_t epoch, uint64_t slot, json& headerEvents) {
-    if (m_declaration && m_declaration->withdrawAt && epoch > *m_declaration->withdrawAt) {
-        auto note = m_notes.find(m_declaration->noteId);
-        if (note != m_notes.end() && note->second.service) {
-            note->second.service = false;
-            LBLOG("Blend declaration withdrawn; locked note %s unlocked", hex(m_declaration->noteId).c_str());
-        }
+    if (m_declaration && m_declaration->withdrawOutput && epoch > *m_declaration->withdrawAt) {
+        Note n = *m_declaration->withdrawOutput;
+        m_declaration->withdrawOutput.reset();
+        n.createdSlot = slot;
+        if (isKnown(n.pk))
+            m_notes[n.id] = n;
+        headerEvents.push_back(
+            {{"Header",
+              {{"SdpDeclarationRemoved", {{"service_type", "BN"}, {"declaration_id", hex(m_declaration->id)}}}}}});
+        headerEvents.push_back({{"Header",
+                                 {{"WithdrawalReleased",
+                                   {{"note_set", "sdp"},
+                                    {"inputs", json::array()},
+                                    {"outputs", json::array({hex(n.id)})}}}}}});
+        LBLOG("Blend declaration withdrawn; stake released as note %s", hex(n.id).c_str());
     }
 
     // Activity for the epoch that just ended: a proof only exists if the node
@@ -920,11 +993,11 @@ void Node::onEpochStart(uint32_t epoch, uint64_t slot, json& headerEvents) {
                                   {{"key_nullifier", hex(fr(m_rng(), 1, 0))},
                                    {"proof",
                                     {{"pi_a", intArray(bytes(m_rng(), 1, 0))},
-                                     {"pi_b", json::array()},
+                                     {"pi_b", intArray(bytes(m_rng(), 3, 0), bytes(m_rng(), 4, 0))},
                                      {"pi_c", intArray(bytes(m_rng(), 2, 0))}}}}},
                                  {"proof_of_selection", {{"selection_randomness", hex(fr(m_rng(), 3, 0))}}}}}}}}}};
                 json ops = json::array({op});
-                json proofs = json::array({zkSig(m_rng())});
+                json proofs = json::array({{{"Ed25519Sig", hexOf(m_rng(), 64)}}});
                 std::vector<Note> picked;
                 uint64_t txFee = 0, available = 0;
                 if (!selectFunding({m_cfg.sdpFundingPk}, 0, ops, proofs, picked, txFee, available) ||
@@ -942,9 +1015,9 @@ void Node::onEpochStart(uint32_t epoch, uint64_t slot, json& headerEvents) {
                     std::vector<std::pair<uint64_t, Bytes32>> outs;
                     if (in > txFee)
                         outs.push_back({in - txFee, m_cfg.sdpFundingPk});
-                    ops.push_back(transferOp(picked, outs));
+                    ops.push_back(spend(picked, outs));
                     m_declaration->nonce += 1;
-                    proofs.push_back(zkSig(m_rng()));
+                    proofs.push_back(zkTransfer(m_rng()));
                     const Bytes32 h = enqueue(ops, proofs, reserves);
                     for (auto& tx : m_mempool)
                         if (tx.hash == h)
@@ -977,16 +1050,11 @@ void Node::onEpochStart(uint32_t epoch, uint64_t slot, json& headerEvents) {
             const Bytes32 opId = bytes(m_params.seed, 14, paid);
             for (size_t i = 0; i < recipients.size(); ++i) {
                 const uint64_t value = share * (i == premium ? 2 : 1);
+                Note n = makeNote(value, fr(fold(opId), 1, i), recipients[i].zk);
+                n.createdSlot = slot;
                 headerEvents.push_back(
-                    {{"Header",
-                      {{"SdpRewardDistributed",
-                        {{"service_type", "BN"},
-                         {"utxo",
-                          {{"op_id", intArray(opId)},
-                           {"output_index", i},
-                           {"note", {{"value", value}, {"pk", hex(recipients[i].zk)}}}}}}}}}});
+                    {{"Header", {{"SdpRewardDistributed", {{"service_type", "BN"}, {"note", noteJson(n)}}}}}});
                 if (recipients[i].mine && isKnown(recipients[i].zk)) {
-                    Note n{fr(fold(opId), 1, i), value, recipients[i].zk, slot};
                     m_notes[n.id] = n;
                     LBLOG("Blend reward for epoch %u: %llu to the BlendZk key", paid,
                          static_cast<unsigned long long>(value));
@@ -1059,9 +1127,9 @@ bool Node::selectFunding(const std::vector<Bytes32>& funding, uint64_t needed, c
     available = 0;
     for (const auto& c : candidates)
         available += c.value;
-    const std::vector<std::pair<uint64_t, Bytes32>> outputs(transferOutputs, {0, Bytes32{}});
+    const std::vector<std::string> outputs(transferOutputs);
     json allProofs = proofs;
-    allProofs.push_back(zkSig(0));
+    allProofs.push_back(zkTransfer(0));
     picked.clear();
     uint64_t in = 0;
     for (const auto& c : candidates) {
@@ -1081,9 +1149,9 @@ Bytes32 Node::txHash(const json& ops) {
     return bytes(m_params.seed, 15, h(ops.dump()), m_rng());
 }
 
-Bytes32 Node::enqueue(json ops, json proofs, std::set<Bytes32> reserves, bool viaBlend, const Bytes32* hash) {
+Bytes32 Node::enqueue(json ops, json proofs, std::set<Bytes32> reserves, bool viaBlend) {
     PendingTx tx;
-    tx.hash = hash ? *hash : txHash(ops);
+    tx.hash = txHash(ops);
     tx.ops = std::move(ops);
     tx.proofs = std::move(proofs);
     tx.submitSlot = clockSlot(nowMs());
@@ -1091,17 +1159,37 @@ Bytes32 Node::enqueue(json ops, json proofs, std::set<Bytes32> reserves, bool vi
     tx.viaBlend = viaBlend;
     for (const auto& id : tx.reserves)
         m_reserved[id] = 0;
-    m_txIndex[hex(tx.hash)] = {json{{"mantle_tx", {{"ops", tx.ops}}}, {"ops_proofs", tx.proofs}}.dump(), 0};
+    m_txIndex[hex(tx.hash)] = {txJson(tx.ops, tx.proofs).dump(), 0};
     m_mempool.push_back(std::move(tx));
     return m_mempool.back().hash;
 }
 
-namespace {
-Bytes32 outputNoteId(const Bytes32& txHash, size_t op, size_t output) { return fr(fold(txHash), 16, op, output); }
-Bytes32 powNoteId(const std::string& pk, const json& blockHash) {
-    return fr(std::hash<std::string>{}(pk + blockHash.dump()), 17, 0);
+json Node::txJson(const json& ops, const json& proofs) const {
+    return {{"mantle_tx", {{"fork_digest", forkDigest()}, {"ops", ops}}}, {"ops_proofs", proofs}};
 }
-} // namespace
+
+std::string Node::commitmentRoot() const { return hex(fr(m_params.seed, 45, m_chain[m_tip])); }
+
+// A note for a tx to create. The tx only carries its commitment, so the mock
+// keeps the rest until the tx lands.
+Note Node::newNote(uint64_t value, const Bytes32& pk) {
+    const Note n = makeNote(value, fr(m_rng(), 46, 0), pk);
+    m_openings[n.id] = n;
+    return n;
+}
+
+// The transfer of `inputs` into new notes. What is left over pays the fee.
+json Node::spend(const std::vector<Note>& inputs, const std::vector<std::pair<uint64_t, Bytes32>>& outputs) {
+    uint64_t excess = 0;
+    for (const auto& n : inputs)
+        excess += n.value;
+    std::vector<std::string> commitments;
+    for (const auto& [value, pk] : outputs) {
+        commitments.push_back(hex(newNote(value, pk).id));
+        excess -= value;
+    }
+    return transferOp(inputs, commitments, excess, commitmentRoot());
+}
 
 bool Node::applyTx(const PendingTx& tx, uint64_t slot, json& events, std::string& why) {
     try {
@@ -1119,28 +1207,40 @@ bool Node::applyTxUnchecked(const PendingTx& tx, uint64_t slot, json& events, st
     std::optional<Declaration> declared;
     std::optional<std::pair<uint64_t, uint32_t>> activity; // nonce, epoch
     bool withdrawn = false;
-    std::optional<Note> serviceNote;
+    std::optional<Note> stake, withdrawOutput;
     std::vector<Bytes32> retiredTickets;
     std::map<std::string, json> channels = m_channels;
     json txEvents = json::array();
     __int128 surplus = 0;
 
-    auto take = [&](const std::string& idHex, Note& out, bool allowService) -> bool {
+    auto take = [&](const json& nullifier, Note& out) -> bool {
+        Bytes32 nf{};
+        if (!parseHex32(nullifier.get<std::string>(), nf))
+            return false;
+        for (auto it = created.begin(); it != created.end(); ++it)
+            if (nullifierOf(it->first) == nf) {
+                out = it->second;
+                created.erase(it);
+                return true;
+            }
+        for (const auto& [id, n] : m_notes)
+            if (nullifierOf(id) == nf && !n.channel && !n.service && !spent.count(id)) {
+                out = n;
+                spent.insert(id);
+                return true;
+            }
+        return false;
+    };
+    // Nothing for a commitment this node did not make: the note is someone else's.
+    auto opened = [&](const json& commitment) -> std::optional<Note> {
         Bytes32 id{};
-        if (!parseHex32(idHex, id) || spent.count(id))
-            return false;
-        if (auto it = created.find(id); it != created.end()) {
-            out = it->second;
-            created.erase(it);
-            spent.insert(id);
-            return true;
-        }
-        auto it = m_notes.find(id);
-        if (it == m_notes.end() || it->second.channel || (it->second.service && !allowService))
-            return false;
-        out = it->second;
-        spent.insert(id);
-        return true;
+        parseHex32(commitment.get<std::string>(), id);
+        auto it = m_openings.find(id);
+        if (it == m_openings.end())
+            return std::nullopt;
+        Note n = it->second;
+        n.createdSlot = slot;
+        return n;
     };
 
     for (size_t i = 0; i < tx.ops.size(); ++i) {
@@ -1151,62 +1251,62 @@ bool Node::applyTxUnchecked(const PendingTx& tx, uint64_t slot, json& events, st
         case 0: {
             for (const auto& in : p["inputs"]) {
                 Note n;
-                if (!take(in.get<std::string>(), n, false)) {
-                    why = "input note " + in.get<std::string>() + " does not exist or is already spent";
+                if (!take(in, n)) {
+                    why = "nullifier " + in.get<std::string>() + " is unknown or already spent";
                     return false;
                 }
-                surplus += n.value;
             }
-            size_t j = 0;
-            for (const auto& o : p["outputs"]) {
-                Note n;
-                n.id = outputNoteId(tx.hash, i, j++);
-                n.value = o["value"].get<uint64_t>();
-                parseHex32(o["pk"].get<std::string>(), n.pk);
-                n.createdSlot = slot;
-                created[n.id] = n;
-                surplus -= n.value;
-            }
+            for (const auto& o : p["outputs"])
+                if (auto n = opened(o))
+                    created[n->id] = *n;
+            surplus += p["excess_value"].get<uint64_t>();
             break;
         }
         case 18: {
-            json notes = json::array();
-            uint64_t amount = 0;
             for (const auto& in : p["inputs"]) {
                 Note n;
-                if (!take(in.get<std::string>(), n, false)) {
-                    why = "deposit input " + in.get<std::string>() + " does not exist";
+                if (!take(in, n)) {
+                    why = "deposit nullifier " + in.get<std::string>() + " is unknown or already spent";
                     return false;
                 }
-                amount += n.value;
-                n.channel = true;
-                parseHex32(p.value("holder_pk", hex(n.pk)), n.pk);
-                channelNotes.push_back(n);
-                notes.push_back({{"note_id", hex(n.id)}, {"value", n.value}, {"pk", hex(n.pk)}});
             }
+            for (const auto& o : p["outputs"])
+                if (auto n = opened(o)) {
+                    n->channel = true;
+                    channelNotes.push_back(*n);
+                }
+            surplus += p["excess_value"].get<uint64_t>();
             txEvents.push_back({{"Tx",
                                  {{"tx_hash", hex(tx.hash)},
                                   {"op_id", intArray(opId)},
                                   {"payload",
                                    {{"Deposit",
                                      {{"channel_id", p["channel_id"]},
-                                      {"amount", amount},
-                                      {"metadata", p.value("metadata", json::array())},
-                                      {"notes", notes}}}}}}}});
+                                      {"metadata", p["metadata"]},
+                                      {"outputs", p["outputs"]}}}}}}}});
             break;
         }
         case 32: {
-            Bytes32 noteId{}, provider{}, zk{};
-            parseHex32(p.value("service_note_id", std::string()), noteId);
+            Bytes32 provider{}, zk{};
             parseHex32(p.value("provider_id", std::string()), provider);
             parseHex32(p.value("zk_id", std::string()), zk);
-            auto it = created.find(noteId);
-            if (it == created.end()) {
-                why = "service note does not exist";
+            uint64_t staked = 0;
+            for (const auto& in : p["inputs"]) {
+                Note n;
+                if (!take(in, n)) {
+                    why = "stake nullifier " + in.get<std::string>() + " is unknown or already spent";
+                    return false;
+                }
+                staked += n.value;
+            }
+            stake = serviceNote(p);
+            stake->createdSlot = slot;
+            if (staked != stake->value) {
+                why = "the inputs do not add up to the declared amount";
                 return false;
             }
-            if (it->second.value < m_params.minStake) {
-                why = "service note insufficient value: " + std::to_string(it->second.value) + " < min_stake " +
+            if (stake->value < m_params.minStake) {
+                why = "insufficient stake: " + std::to_string(stake->value) + " < min_stake " +
                       std::to_string(m_params.minStake);
                 return false;
             }
@@ -1224,14 +1324,11 @@ bool Node::applyTxUnchecked(const PendingTx& tx, uint64_t slot, json& events, st
             d.id = bytes(fold(provider) ^ fold(zk), 19, std::hash<std::string>{}(locators));
             d.providerId = provider;
             d.zkId = zk;
-            d.noteId = noteId;
+            d.noteId = stake->id;
             d.locator = p["locators"].empty() ? "" : p["locators"][0].get<std::string>();
             d.created = epochOf(slot);
             d.active = d.created + 2;
             declared = d;
-            serviceNote = it->second;
-            serviceNote->service = true;
-            created.erase(it);
             break;
         }
         case 34: {
@@ -1256,10 +1353,17 @@ bool Node::applyTxUnchecked(const PendingTx& tx, uint64_t slot, json& events, st
                 why = "declaration already withdrawn";
                 return false;
             }
+            if (p["service_note_nullifier"] != hex(nullifierOf(m_declaration->noteId))) {
+                why = "not the declaration's service note";
+                return false;
+            }
+            for (const auto& o : p["outputs"])
+                withdrawOutput = opened(o);
+            surplus += p["excess_value"].get<uint64_t>();
             withdrawn = true;
             break;
         }
-        case 64: {
+        case 48: {
             Bytes32 pk{};
             parseHex32(p.value("public_key", std::string()), pk);
             auto t = std::find_if(m_tickets.begin(), m_tickets.end(), [&](const Ticket& x) { return x.pk == pk; });
@@ -1268,18 +1372,15 @@ bool Node::applyTxUnchecked(const PendingTx& tx, uint64_t slot, json& events, st
                 return false;
             }
             retiredTickets.push_back(t->nullifier);
-            Note n{powNoteId(p["public_key"].get<std::string>(), p["block_hash"]), m_params.powEpochReward, pk, slot};
+            Note n = powNote(p["public_key"].get<std::string>(), p["block_hash"], m_params.powEpochReward);
+            n.createdSlot = slot;
             created[n.id] = n;
-            txEvents.push_back({{"Tx",
-                                 {{"tx_hash", hex(tx.hash)},
-                                  {"op_id", intArray(opId)},
-                                  {"payload",
-                                   {{"PoWRewardClaimed",
-                                     {{"pow_nullifier", hex(t->nullifier)},
-                                      {"utxo",
-                                       {{"op_id", intArray(opId)},
-                                        {"output_index", 0},
-                                        {"note", {{"value", n.value}, {"pk", hex(pk)}}}}}}}}}}}});
+            txEvents.push_back(
+                {{"Tx",
+                  {{"tx_hash", hex(tx.hash)},
+                   {"op_id", intArray(opId)},
+                   {"payload",
+                    {{"PoWRewardClaimed", {{"pow_nullifier", hex(t->nullifier)}, {"note", noteJson(n)}}}}}}}});
             break;
         }
         case 16: {
@@ -1340,9 +1441,14 @@ bool Node::applyTxUnchecked(const PendingTx& tx, uint64_t slot, json& events, st
     for (auto& n : channelNotes)
         if (isKnown(n.pk))
             m_notes[n.id] = n;
+    for (const auto& [id, n] : created)
+        m_openings.erase(id);
+    for (const auto& n : channelNotes)
+        m_openings.erase(n.id);
     m_channels = std::move(channels);
     if (declared) {
-        m_notes[declared->noteId] = *serviceNote;
+        if (isKnown(stake->pk))
+            m_notes[stake->id] = *stake;
         if (declared->providerId == m_cfg.blendSigningKey) {
             m_declaration = declared;
             LBLOG("Blend declaration %s on-chain in epoch %u; in the core set from epoch %u",
@@ -1355,6 +1461,8 @@ bool Node::applyTxUnchecked(const PendingTx& tx, uint64_t slot, json& events, st
     }
     if (withdrawn) {
         m_declaration->withdrawAt = epochOf(slot) + 2;
+        m_declaration->withdrawOutput = withdrawOutput;
+        m_notes.erase(m_declaration->noteId);
         LBLOG("Blend withdrawal on-chain in epoch %u; out of the core set from epoch %u", epochOf(slot),
              *m_declaration->withdrawAt);
     }
@@ -1436,8 +1544,86 @@ std::optional<std::string> Node::blockEvents(const Bytes32& id) {
     auto it = m_idToSlot.find(hex(id));
     if (it == m_idToSlot.end() || indexOfSlot(it->second) > m_tip)
         return std::nullopt;
-    auto ev = m_events.find(it->second);
-    return ev == m_events.end() ? std::string("[]") : ev->second.dump();
+    const uint64_t slot = it->second;
+    auto ev = m_events.find(slot);
+    json events = ev == m_events.end() ? json::array() : ev->second;
+    if (slot == 0)
+        return events.dump();
+    const json updates = noteSetUpdates(slot, events);
+    events.push_back({{"Block",
+                       {{"LeaderRewardPaid",
+                         {{"commitment", hex(fr(m_params.seed, 7, slot))}, {"value", leaderReward(slot)}}}}}});
+    for (const auto& u : updates)
+        events.push_back({{"Block", {{"NoteSetUpdated", u}}}});
+    return events.dump();
+}
+
+// What each note set gained in the block: the header's payouts, the txs, then the leader reward.
+json Node::noteSetUpdates(uint64_t slot, const json& events) const {
+    std::map<std::string, json> sets;
+    auto add = [&](const std::string& set, const char* list, const json& values) {
+        auto [it, isNew] = sets.try_emplace(set);
+        if (isNew)
+            it->second = {{"note_set", set}, {"nullifiers", json::array()}, {"commitments", json::array()}};
+        for (const auto& v : values)
+            it->second[list].push_back(v);
+    };
+    auto addNote = [&](const std::string& set, const Note& n) { add(set, "commitments", json::array({hex(n.id)})); };
+
+    for (const auto& e : events) {
+        if (!e.contains("Header"))
+            continue;
+        const json& h = e["Header"];
+        if (h.contains("SdpRewardDistributed")) {
+            const json& n = h["SdpRewardDistributed"]["note"];
+            Bytes32 nonce{}, pk{};
+            parseHex32(n["nonce"].get<std::string>(), nonce);
+            parseHex32(n["public_key"].get<std::string>(), pk);
+            addNote("ledger", makeNote(n["value"].get<uint64_t>(), nonce, pk));
+        } else if (h.contains("WithdrawalReleased")) {
+            add("ledger", "commitments", h["WithdrawalReleased"]["outputs"]);
+        }
+    }
+    for (const auto& tx : txsAt(slot))
+        for (const auto& op : tx["ops"]) {
+            const json& p = op["payload"];
+            switch (op.value("opcode", -1)) {
+            case 0:
+                add("ledger", "nullifiers", p.value("inputs", json::array()));
+                add("ledger", "commitments", p.value("outputs", json::array()));
+                break;
+            case 17:
+                for (const auto& steps : p.value("mini_blocks", json::array()))
+                    for (const auto& step : steps) {
+                        const std::string set = "channel:" + p["channel_id"].get<std::string>();
+                        add(set, "nullifiers", step.value("inputs", json::array()));
+                        add(set, "commitments", step.value("outputs", json::array()));
+                    }
+                break;
+            case 18:
+                add("ledger", "nullifiers", p.value("inputs", json::array()));
+                add("channel:" + p["channel_id"].get<std::string>(), "commitments", p.value("outputs", json::array()));
+                break;
+            case 32:
+                add("ledger", "nullifiers", p.value("inputs", json::array()));
+                addNote("sdp", serviceNote(p));
+                break;
+            case 33:
+                add("sdp", "nullifiers", json::array({p["service_note_nullifier"]}));
+                break;
+            case 48:
+                addNote("ledger", powNote(p["public_key"].get<std::string>(), p["block_hash"], m_params.powEpochReward));
+                break;
+            default:
+                break;
+            }
+        }
+    add("ledger", "commitments", json::array({hex(fr(m_params.seed, 7, slot))}));
+
+    json out = json::array();
+    for (const auto& [set, update] : sets)
+        out.push_back(update);
+    return out;
 }
 
 std::optional<std::string> Node::channelState(const Bytes32& id) {
@@ -1569,8 +1755,11 @@ TransferView Node::transfer(const std::vector<Bytes32>& funding, const Bytes32& 
     std::vector<std::pair<uint64_t, Bytes32>> outs = {{amount, recipient}};
     if (in > amount + txFee)
         outs.push_back({in - amount - txFee, change});
-    const Bytes32 hash = enqueue(json::array({transferOp(picked, outs)}), json::array({zkSig(m_rng())}), reserves);
-    return {hash, fr(m_rng(), 1, 0)};
+    const json op = spend(picked, outs);
+    Bytes32 paid{};
+    parseHex32(op["payload"]["outputs"][0].get<std::string>(), paid);
+    const Bytes32 nonce = m_openings[paid].nonce;
+    return {enqueue(json::array({op}), json::array({zkTransfer(m_rng())}), reserves), nonce};
 }
 
 Bytes32 Node::channelDeposit(const Bytes32& channel, const Bytes32& fundingPk, const Bytes32& holderPk,
@@ -1583,16 +1772,15 @@ Bytes32 Node::channelDeposit(const Bytes32& channel, const Bytes32& fundingPk, c
     json deposit = {{"opcode", 18},
                     {"payload",
                      {{"channel_id", hex(channel)},
-                      {"inputs", json::array()},
-                      {"holder_pk", hex(holderPk)},
+                      {"inputs", json::array({""})},
+                      {"outputs", json::array({hex(newNote(amount, holderPk).id)})},
+                      {"commitment_merkle_root", commitmentRoot()},
+                      {"excess_value", 0},
                       {"metadata", metadata}}}};
-    // The deposit spends the transfer's first output, whose id comes from the hash.
-    const Bytes32 hash = txHash(deposit);
-    deposit["payload"]["inputs"].push_back(hex(outputNoteId(hash, 0, 0)));
     const uint64_t s = m_rng();
     std::vector<Note> picked;
     uint64_t txFee = 0, available = 0;
-    if (!selectFunding({fundingPk}, amount, json::array({deposit}), json::array({zkSig(s)}), picked, txFee, available,
+    if (!selectFunding({fundingPk}, amount, json::array({deposit}), json::array({zkTransfer(s)}), picked, txFee, available,
                        {}, 2)) {
         err = {kDynError, "Failed to split the deposit note: Wallet does not have enough funds, available=" +
                               std::to_string(available)};
@@ -1607,8 +1795,9 @@ Bytes32 Node::channelDeposit(const Bytes32& channel, const Bytes32& fundingPk, c
     std::vector<std::pair<uint64_t, Bytes32>> outs = {{amount, fundingPk}};
     if (in > amount + txFee)
         outs.push_back({in - amount - txFee, fundingPk});
-    return enqueue(json::array({transferOp(picked, outs), deposit}), json::array({zkSig(s + 7), zkSig(s)}), reserves,
-                   false, &hash);
+    const json split = spend(picked, outs);
+    deposit["payload"]["inputs"][0] = nullifierOf(split["payload"]["outputs"][0].get<std::string>());
+    return enqueue(json::array({split, deposit}), json::array({zkTransfer(s + 7), zkTransfer(s)}), reserves);
 }
 
 std::string Node::fundTx(const std::string& request, Error& err) {
@@ -1638,7 +1827,7 @@ std::string Node::fundTx(const std::string& request, Error& err) {
     json ops = req["tx_builder"]["mantle_tx"].value("ops", json::array());
     json proofs = json::array();
     for (size_t i = 0; i < ops.size(); ++i)
-        proofs.push_back(ops[i].value("opcode", -1) == 17 ? json{{"Ed25519Sig", hexOf(i, 64)}} : zkSig(i));
+        proofs.push_back(ops[i].value("opcode", -1) == 17 ? json{{"ChannelInscribe", json::object()}} : zkTransfer(i));
     std::vector<Note> picked;
     uint64_t txFee = 0, available = 0;
     if (!selectFunding(funding, 0, ops, proofs, picked, txFee, available)) {
@@ -1659,10 +1848,10 @@ std::string Node::fundTx(const std::string& request, Error& err) {
     if (in > txFee)
         outs.push_back({in - txFee, change});
     if (!picked.empty())
-        ops.push_back(transferOp(picked, outs));
+        ops.push_back(spend(picked, outs));
     json out = {{"tip", hex(blockId(m_chain[m_tip]))},
-                {"funded_tx", {{"ops", ops}}},
-                {"transfer_proof", picked.empty() ? json(nullptr) : zkSig(m_rng())}};
+                {"funded_tx", {{"fork_digest", forkDigest()}, {"ops", ops}}},
+                {"transfer_proof", picked.empty() ? json(nullptr) : zkTransfer(m_rng())}};
     return out.dump();
 }
 
@@ -1684,11 +1873,10 @@ Bytes32 Node::submitSigned(const std::string& signedTx, Error& err) {
     std::set<Bytes32> reserves;
     for (const auto& op : tx["mantle_tx"]["ops"])
         if (op.value("opcode", -1) == 0)
-            for (const auto& in : op["payload"]["inputs"]) {
-                Bytes32 id{};
-                if (parseHex32(in.get<std::string>(), id) && m_notes.count(id))
-                    reserves.insert(id);
-            }
+            for (const auto& in : op["payload"]["inputs"])
+                for (const auto& [id, n] : m_notes)
+                    if (in == hex(nullifierOf(id)))
+                        reserves.insert(id);
     return enqueue(tx["mantle_tx"]["ops"], tx["ops_proofs"], reserves);
 }
 
@@ -1712,12 +1900,14 @@ Bytes32 Node::blendJoin(const std::string& locator, uint64_t amount, Error& err)
                      {{"service_type", "BN"},
                       {"locators", json::array({locator})},
                       {"provider_id", hex(m_cfg.blendSigningKey)},
-                      {"zk_id", hex(m_cfg.blendZkKey)}}}};
-    // The stake is the transfer's first output, whose id comes from the hash.
-    const Bytes32 hash = txHash(declare);
-    declare["payload"]["service_note_id"] = hex(outputNoteId(hash, 0, 0));
+                      {"zk_id", hex(m_cfg.blendZkKey)},
+                      {"note_pk", hex(m_cfg.blendZkKey)},
+                      {"note_stake_pk", hex(m_cfg.blendZkKey)},
+                      {"inputs", json::array({""})},
+                      {"commitment_merkle_root", commitmentRoot()},
+                      {"amount", amount}}}};
     const uint64_t s = m_rng();
-    const json proof = {{"ZkAndEd25519Sigs", {{"zk_sig", zkSig(s)["ZkSig"]}, {"ed25519_sig", hexOf(s, 64)}}}};
+    const json proof = zkAndEd25519(s);
     std::vector<Note> picked;
     uint64_t txFee = 0, available = 0;
     if (!selectFunding({m_cfg.sdpFundingPk}, amount, json::array({declare}), json::array({proof}), picked, txFee,
@@ -1737,11 +1927,12 @@ Bytes32 Node::blendJoin(const std::string& locator, uint64_t amount, Error& err)
         in += n.value;
         reserves.insert(n.id);
     }
-    std::vector<std::pair<uint64_t, Bytes32>> outs = {{amount, m_cfg.blendZkKey}};
+    std::vector<std::pair<uint64_t, Bytes32>> outs = {{amount, m_cfg.sdpFundingPk}};
     if (in > amount + txFee)
         outs.push_back({in - amount - txFee, m_cfg.sdpFundingPk});
-    enqueue(json::array({transferOp(picked, outs), declare}), json::array({zkSig(s + 7), proof}), reserves, false,
-            &hash);
+    const json split = spend(picked, outs);
+    declare["payload"]["inputs"][0] = nullifierOf(split["payload"]["outputs"][0].get<std::string>());
+    enqueue(json::array({split, declare}), json::array({zkTransfer(s + 7), proof}), reserves);
     const std::string locators = json::array({locator}).dump();
     const Bytes32 id =
         bytes(fold(m_cfg.blendSigningKey) ^ fold(m_cfg.blendZkKey), 19, std::hash<std::string>{}(locators));
@@ -1759,12 +1950,19 @@ BlendWithdrawalView Node::blendWithdraw(Error& err) {
         err = {kNotFound, "The node has no live Blend declaration to withdraw."};
         return {};
     }
+    auto stake = m_notes.find(m_declaration->noteId);
+    if (stake == m_notes.end()) {
+        err = {kServiceError, "Failed to withdraw: the wallet does not hold the service note"};
+        return {};
+    }
+    const Note output = newNote(stake->second.value, m_cfg.sdpFundingPk);
     json ops = json::array({{{"opcode", 33},
                              {"payload",
                               {{"declaration_id", hex(m_declaration->id)},
-                               {"nonce", m_declaration->nonce + 1},
-                               {"locked_note_id", hex(m_declaration->noteId)}}}}});
-    json proofs = json::array({zkSig(m_rng())});
+                               {"service_note_nullifier", hex(nullifierOf(m_declaration->noteId))},
+                               {"outputs", json::array({hex(output.id)})},
+                               {"excess_value", 0}}}}});
+    json proofs = json::array({zkAndEd25519(m_rng())});
     std::vector<Note> picked;
     uint64_t txFee = 0, available = 0;
     if (!selectFunding({m_cfg.sdpFundingPk}, 0, ops, proofs, picked, txFee, available) ||
@@ -1781,9 +1979,8 @@ BlendWithdrawalView Node::blendWithdraw(Error& err) {
     std::vector<std::pair<uint64_t, Bytes32>> outs;
     if (in > txFee)
         outs.push_back({in - txFee, m_cfg.sdpFundingPk});
-    ops.push_back(transferOp(picked, outs));
-    proofs.push_back(zkSig(m_rng()));
-    m_declaration->nonce += 1;
+    ops.push_back(spend(picked, outs));
+    proofs.push_back(zkTransfer(m_rng()));
     m_declaration->withdrawalPosted = true;
     return {enqueue(ops, proofs, reserves), epochOf(m_chain[m_tip]) + 3};
 }
@@ -2003,27 +2200,23 @@ Bytes32 Node::claimPow(const Bytes32& address, Error& err) {
         return {};
     }
     json ops = json::array(), proofs = json::array();
-    std::vector<std::string> minted;
-    auto sweep = [&]() {
-        json in = json::array();
-        for (auto& id : minted)
-            in.push_back(id);
-        ops.push_back({{"opcode", 0},
-                       {"payload", {{"inputs", in}, {"outputs", json::array({{{"value", 0}, {"pk", hex(address)}}})}}}});
-        proofs.push_back(zkSig(m_rng()));
-        minted.clear();
-    };
+    std::vector<std::pair<size_t, std::vector<Note>>> sweeps; // a transfer's op index -> the rewards it spends
+    std::vector<Note> minted;
     for (size_t i = 0; i < ready.size(); ++i) {
         const json blockHash = intArray(ready[i].blockId);
-        ops.push_back({{"opcode", 64},
+        ops.push_back({{"opcode", 48},
                        {"payload",
-                        {{"epoch_nonce", hex(fr(m_params.seed, 22, epochOf(ready[i].blockSlot)))},
-                         {"block_hash", blockHash},
-                         {"public_key", hex(ready[i].pk)}}}});
+                        {{"block_hash", blockHash},
+                         {"public_key", hex(ready[i].pk)},
+                         {"nonce", hex(fr(fold(ready[i].nullifier), 22, 0))}}}});
         proofs.push_back({{"None", nullptr}});
-        minted.push_back(hex(powNoteId(hex(ready[i].pk), blockHash)));
-        if (minted.size() == 32 || i + 1 == ready.size())
-            sweep();
+        minted.push_back(powNote(hex(ready[i].pk), blockHash, m_params.powEpochReward));
+        if (minted.size() == 32 || i + 1 == ready.size()) {
+            sweeps.push_back({ops.size(), minted});
+            ops.push_back(transferOp(minted, {""}));
+            proofs.push_back(zkTransfer(m_rng()));
+            minted.clear();
+        }
     }
     const uint64_t total = m_params.powEpochReward * ready.size();
     const uint64_t txFee = fee(ops, proofs);
@@ -2033,13 +2226,9 @@ Bytes32 Node::claimPow(const Bytes32& address, Error& err) {
     }
     // Every sweep pays out to the claim address; the last one carries the fee.
     uint64_t left = total - txFee;
-    for (auto& op : ops) {
-        if (op["opcode"] != 0)
-            continue;
-        const uint64_t share = std::min<uint64_t>(left, op["payload"]["inputs"].size() * m_params.powEpochReward);
-        const bool last = &op == &ops.back();
-        const uint64_t value = last ? left : share;
-        op["payload"]["outputs"] = json::array({{{"value", value}, {"pk", hex(address)}}});
+    for (const auto& [index, notes] : sweeps) {
+        const uint64_t value = std::min<uint64_t>(left, notes.size() * m_params.powEpochReward);
+        ops[index] = spend(notes, {{value, address}});
         left -= value;
     }
     for (const auto& t : ready)
@@ -2055,8 +2244,10 @@ void Node::loadState() {
     if (std::ifstream f(m_statePath); f) {
         try {
             s = json::parse(f);
-            if (!s.is_object())
+            if (!s.is_object() || s.value("version", 0) != kStateVersion) {
+                LBLOG("ignoring the state file of another mock version: %s", m_statePath.c_str());
                 s = json::object();
+            }
         } catch (...) {
             LBLOG("ignoring unreadable state file %s", m_statePath.c_str());
         }
@@ -2087,6 +2278,11 @@ void Node::loadState() {
                                     d.value("withdrawal_posted", false)};
         if (d.contains("withdraw_at"))
             m_declaration->withdrawAt = d["withdraw_at"].get<uint32_t>();
+        if (d.contains("withdraw_output")) {
+            const json& o = d["withdraw_output"];
+            m_declaration->withdrawOutput =
+                makeNote(o["value"].get<uint64_t>(), b32(o["nonce"]), b32(o["public_key"]));
+        }
     }
     for (const auto& e : s.value("activity_accepted", json::array()))
         m_activityAccepted.insert(e.get<uint32_t>());
@@ -2133,7 +2329,7 @@ void Node::loadState() {
 
 void Node::saveState() {
     json s;
-    s["version"] = 1;
+    s["version"] = kStateVersion;
     s["genesis_ms"] = m_params.genesisMs;
     s["tip_slot"] = m_chain[m_tip];
     s["lib_slot"] = m_chain[m_lib];
@@ -2160,6 +2356,8 @@ void Node::saveState() {
                             {"withdrawal_posted", m_declaration->withdrawalPosted}};
     if (m_declaration && m_declaration->withdrawAt)
         s["declaration"]["withdraw_at"] = *m_declaration->withdrawAt;
+    if (m_declaration && m_declaration->withdrawOutput)
+        s["declaration"]["withdraw_output"] = noteJson(*m_declaration->withdrawOutput);
     if (m_cfg.sdpDeclarationId)
         s["sdp_declaration_id"] = hex(*m_cfg.sdpDeclarationId);
     s["activity_accepted"] = m_activityAccepted;
