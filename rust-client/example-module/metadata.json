@@ -1,7 +1,7 @@
 {
   "name": "blockchain_client_example",
   "display_name": "Blockchain Client Example",
-  "version": "0.0.999",
+  "version": "0.0.0",
   "description": "Example Rust module: polls blockchain_module's chain height every 5 seconds through the generated logos-blockchain-client crate",
   "author": "Logos Blockchain Team",
   "type": "core",

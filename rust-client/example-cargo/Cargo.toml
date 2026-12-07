@@ -1,6 +1,6 @@
 [package]
 name = "blockchain_client_watcher"
-version = "0.0.999"
+version = "0.0.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Cargo example: a library that polls blockchain_module's height through logos-blockchain-client"
