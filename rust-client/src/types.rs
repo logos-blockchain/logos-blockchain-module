@@ -1,35 +1,28 @@
-use lb_common_http_client::{ApiHeader, ApiSignedHeader};
+use lb_common_http_client::ApiHeader;
 pub use lb_common_http_client::{
     ApiBlock, BlockInfo, ChainServiceInfo, CryptarchiaInfo as NodeCryptarchiaInfo, Events,
     PhaseTag, ProcessedBlockEvent, Slot, State, TimeInfo,
 };
-use lb_core::{block::SignedHeader, header::Header};
+use lb_core::header::Header;
 pub use lb_core::{
     header::HeaderId,
     mantle::{
-        NoteId, SignedOps, TxHash, Value, channel::ChannelState, ledger::verification_mode::StandardMode,
-        ops::channel::ChannelId, transactions::states::Unverified,
+        SignedOps, TxHash, Value, channel::ChannelState, ledger::verification_mode::StandardMode,
+        note_set::NoteSetIndex, notes::NoteCommitment, ops::channel::ChannelId, transactions::states::Unverified,
     },
 };
-pub use lb_http_api_common::bodies::wallet::{
-    claimable_vouchers::ClaimableVoucherInfoResponseBody as ClaimableVoucher,
-    fund::{WalletFundRequestBody, WalletFundResponseBody},
-};
+pub use lb_http_api_common::bodies::wallet::fund::{WalletFundRequestBody, WalletFundResponseBody};
 use serde::{Deserialize, Deserializer};
 
 /// A block as `get_block` and `get_blocks` send it: the node's stored block,
 /// whose headers carry no id. The id is the header's hash, so it is computed
 /// here to hand out the same [`ApiBlock`] the block streams and the node's
 /// HTTP API give.
-///
-/// The node's own `Block` is not used to read it: that type re-checks the
-/// body root and the signature on every read, which the node already did
-/// before storing the block.
 #[derive(Deserialize)]
 pub(crate) struct StoredBlock {
     header: Header,
     #[serde(default)]
-    uncle_headers: Vec<SignedHeader>,
+    uncle_headers: Vec<Header>,
     transactions: Vec<SignedOps<Unverified, StandardMode>>,
 }
 
@@ -47,14 +40,7 @@ impl From<StoredBlock> for ApiBlock {
     fn from(block: StoredBlock) -> Self {
         Self {
             header: api_header(&block.header),
-            uncle_headers: block
-                .uncle_headers
-                .iter()
-                .map(|uncle| ApiSignedHeader {
-                    header: api_header(uncle.header()),
-                    signature: *uncle.signature(),
-                })
-                .collect(),
+            uncle_headers: block.uncle_headers.iter().map(api_header).collect(),
             transactions: block.transactions,
         }
     }
@@ -104,7 +90,7 @@ impl CryptarchiaInfo {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct WalletNote {
-    pub id: NoteId,
+    pub commitment: NoteCommitment,
     #[serde(deserialize_with = "u64_from_string_or_number")]
     pub value: Value,
 }
@@ -115,19 +101,17 @@ pub struct WalletNotes {
     pub notes: Vec<WalletNote>,
 }
 
-#[derive(Deserialize)]
-pub struct ClaimableVouchers {
-    pub tip: HeaderId,
-    pub vouchers: Vec<ClaimableVoucher>,
-    #[serde(deserialize_with = "u64_from_string_or_number")]
-    pub reward_amount: Value,
-    #[serde(deserialize_with = "u64_from_string_or_number")]
-    pub total_claimable: Value,
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct TransferFunds {
+    pub hash: TxHash,
+    /// Hex. A recipient whose keys are not in this wallet needs it to import the note.
+    pub recipient_note_nonce: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct LeaderAgedNote {
-    pub id: NoteId,
+    pub commitment: NoteCommitment,
+    pub note_set: NoteSetIndex,
     #[serde(deserialize_with = "u64_from_string_or_number")]
     pub value: Value,
     pub public_key: String,
@@ -213,7 +197,7 @@ mod tests {
     use super::*;
 
     const H: &str = "18166a9d227daa68de7cbd12097b497fe5f43f381872924c5faeefddfb3b55fd";
-    // Note ids and vouchers are field elements, so use a small one.
+    // Note commitments are field elements, so use a small one.
     const N: &str = "0100000000000000000000000000000000000000000000000000000000000000";
 
     #[test]
@@ -233,20 +217,22 @@ mod tests {
 
     #[test]
     fn wallet_notes_decode_string_values() {
-        let json = format!(r#"{{"tip":"{H}","notes":[{{"id":"{N}","value":"42"}}]}}"#);
+        let json = format!(r#"{{"tip":"{H}","notes":[{{"commitment":"{N}","value":"42"}}]}}"#);
         let notes: WalletNotes = serde_json::from_str(&json).unwrap();
         assert_eq!(notes.notes[0].value, 42);
-        assert_eq!(id_hex("t", &notes.notes[0].id).unwrap(), N);
+        assert_eq!(id_hex("t", &notes.notes[0].commitment).unwrap(), N);
     }
 
     #[test]
-    fn vouchers_and_rewards_decode() {
-        let json = format!(
-            r#"{{"tip":"{H}","vouchers":[{{"commitment":"{N}","nullifier":"{N}"}}],"reward_amount":"5","total_claimable":"5"}}"#
-        );
-        let v: ClaimableVouchers = serde_json::from_str(&json).unwrap();
-        assert_eq!(id_hex("t", &v.vouchers[0].commitment).unwrap(), N);
-        assert_eq!(v.total_claimable, 5);
+    fn transfer_funds_decodes() {
+        let json = format!(r#"{{"hash":"{H}","recipient_note_nonce":"{N}"}}"#);
+        let transfer: TransferFunds = serde_json::from_str(&json).unwrap();
+        assert_eq!(id_hex("t", &transfer.hash).unwrap(), H);
+        assert_eq!(transfer.recipient_note_nonce, N);
+    }
+
+    #[test]
+    fn rewards_decode() {
         let r: PowClaimableRewards =
             serde_json::from_str(r#"{"claimable_tickets":2,"slots_until_expiry":[10,20]}"#).unwrap();
         assert_eq!(r.slots_until_expiry, vec![10, 20]);

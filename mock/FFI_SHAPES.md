@@ -4,6 +4,9 @@ Source: logos-blockchain @ `2c65264` ("genesis ceremony for devnet version 0.3.0
 All paths below are relative to that repo root (github.com/logos-blockchain/logos-blockchain) unless prefixed with `module:`
 (= `/workspace/repos/logos-blockchain-module`). `cb/` = `c-bindings/src/`.
 
+The calls in §3 and §5 are updated for `5a5a1ea` (private UTXOs). The block, transaction and event JSON (§1, §2) is not:
+it and the mock still use the shapes from before private UTXOs.
+
 ---
 
 ## 0. Conventions that apply everywhere
@@ -18,7 +21,7 @@ All paths below are relative to that repo root (github.com/logos-blockchain/logo
 
 ### 0.2 Every node call blocks the calling thread
 Every node-touching function is `runtime.block_on(async {...})` on the node's tokio runtime (e.g. `cb/storage.rs:36-38`).
-- **No timeouts anywhere**, apart from the 100 ms wallet-ready probe in `get_claimable_vouchers` (`cb/api/wallet.rs:270-292`). A wedged service hangs the caller forever.
+- **No timeouts anywhere.** A wedged service hangs the caller forever.
 - **Calling any of them from a tokio worker thread panics** ("Cannot start a runtime from within a runtime"). Stream callbacks run on tokio worker threads (§1), so calling the FFI from inside a callback panics. The module header warns about this (`module:src/logos_blockchain_module.h:31-35`).
 - `CryptarchiaServiceApi::from_overwatch_handle` does `.expect` (`services/chain/chain-service/src/api.rs:106`), and `WalletApi::from_overwatch_handle` does `.unwrap()` (`services/wallet/src/api.rs:112`). Both panic across the FFI boundary if the relay is gone (e.g. after shutdown).
 
@@ -403,45 +406,34 @@ The module renders each of these into JSON or hex. **The FFI never returns JSON 
 
 ### 3.6 `get_wallet_notes(node, addr32, optional_tip) -> WalletNotes{tip, notes*, len}` - `cb/api/wallet.rs:502-605`
 - **Contents:** same index and the same NotFound rule as `get_balance`. `tip` is the resolved tip.
-- **Note fields:** `{id: NoteId (Fr LE bytes), value: u64}`.
+- **Note fields:** `{commitment: NoteCommitment (Fr LE bytes), value: u64}`.
+- Only notes of the ledger set are listed. Staked and channel notes are not.
 - **Free:** with `free_wallet_notes`; it tolerates a NULL `notes` pointer.
 - **Module JSON** (`module:...cpp:1311-1357`); values are **strings**:
 ```json
-{"tip":"c41a7e0b5d3f2a1908e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281","notes":[{"id":"6e0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d70f","value":"8000000000000"},{"id":"7b6a5948372615049382716051403928170615049382716051403928170615a0","value":"9999390"}]}
+{"tip":"c41a7e0b5d3f2a1908e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281","notes":[{"commitment":"6e0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d70f","value":"8000000000000"},{"commitment":"7b6a5948372615049382716051403928170615049382716051403928170615a0","value":"9999390"}]}
 ```
 
 ### 3.7 `get_leader_aged_notes(node, optional_tip) -> LeaderAgedNotes{tip, notes*, len, total_value}` - `cb/api/wallet.rs:622-714`, `cb/api/types/leader_aged_notes.rs`
 - **Eligible notes:** wallet UTXOs at the tip that are also in the **tip epoch's** aged UTXO snapshot and belong to a known key (`services/wallet/src/lib.rs:1181-1213`, `wallet/src/lib.rs:316-335`).
 - **Aging:** the snapshot used for epoch M+1 is the UTXO set at the end of epoch M−1 (`ledger/src/cryptarchia/mod.rs:145-155,332-339`). **A note created in epoch E becomes eligible in epoch E+2**: 10–20 h on devnet, 100–200 min standalone.
+- **Note fields:** `{commitment, note_set: {kind, channel_id}, value, public_key}`. The module writes `note_set` as `"ledger"`, `"sdp"` or `"channel:<hex>"`.
 - **Totals:** `total_value` is a saturating sum. `len == 0` means the node cannot win slots.
 - **Faucet:** the faucet note is not filtered out here (the leader service skips it separately).
 - **Errors:** `DynError` "Failed to get leader aged notes: ..".
 - **Free:** `free_leader_aged_notes` tolerates NULL.
 - **Module JSON** (`module:...cpp:1359-1399`):
 ```json
-{"tip":"c41a7e0b5d3f2a1908e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281","notes":[{"id":"6e0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d70f","value":"8000000000000","public_key":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"}],"total_value":"8000000000000"}
+{"tip":"c41a7e0b5d3f2a1908e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281","notes":[{"commitment":"6e0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d70f","note_set":"ledger","value":"8000000000000","public_key":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"}],"total_value":"8000000000000"}
 ```
 
 ### 3.8 `get_known_addresses(node) -> KnownAddresses{uint8_t** addresses, len}` - `cb/api/wallet.rs:74-250`
 - **Contents:** the configured `wallet.known_keys`, each a separately boxed 32 B Fr (LE).
 - **Error:** any error maps to `NotFound` with the Debug-formatted error.
-- **Free:** `free_known_addresses` returns `NullPointer` if `addresses` is NULL. For an empty list Rust hands out a dangling **non-NULL** pointer from `Box::leak` of an empty slice, so a mock should also return non-NULL for len 0. The same applies to `free_claimable_vouchers` and `free_pow_claimable_rewards`.
+- **Free:** `free_known_addresses` returns `NullPointer` if `addresses` is NULL. For an empty list Rust hands out a dangling **non-NULL** pointer from `Box::leak` of an empty slice, so a mock should also return non-NULL for len 0. The same applies to `free_pow_claimable_rewards`.
 - **Module:** returns a `std::vector<std::string>` of hex strings (`module:...cpp:1281-1309`).
 
-### 3.9 `get_claimable_vouchers(node, optional_tip) -> ClaimableVouchers{tip, vouchers*, len, reward_amount, total_claimable}` - `cb/api/wallet.rs:265-390`
-- **Readiness:** the only call with a timeout. It first waits **100 ms** for the wallet to be `Ready`; otherwise it returns `ServiceError` "Wallet service is not ready: ..".
-- **Voucher fields:** `{commitment, nullifier}`, 32 B each.
-- **Amounts:**
-  - `reward_amount` = `claimable_rewards / (snapshot_count − used_nullifiers)`, or 0 (`ledger/src/mantle/leader.rs:175-183`).
-  - `total_claimable` = `reward_amount × len` (`services/wallet/src/lib.rs:266-273`).
-- **Which vouchers count:** only the wallet's own vouchers that are in the last epoch snapshot and not reserved by an in-flight claim (`services/wallet/src/states.rs:343-366`).
-- **Other errors:** `DynError` (Debug-formatted).
-- **Module JSON** (`module:...cpp:1599-1631`); it always passes a NULL tip:
-```json
-{"tip":"c41a7e0b5d3f2a1908e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281","vouchers":[{"commitment":"5e0d1c2b3a49586776859463a2b1c0dfeefd0c1b2a39485766758493a2b1c00f","nullifier":"1d2c3b4a5968778695a4b3c2d1e0f00112233445566778899aabbccddeeff00a"}],"reward_amount":"4200","total_claimable":"4200"}
-```
-
-### 3.10 `transfer_funds(node, const TransferFundsArguments*) -> Hash` - `cb/api/wallet.rs:733-930`
+### 3.9 `transfer_funds(node, const TransferFundsArguments*) -> TransferFunds{hash, recipient_note_nonce}` - `cb/api/wallet.rs:733-930`
 - **Arguments:** `{optional_tip, change_public_key, funding_public_keys**, funding_public_keys_len, recipient_public_key, amount}`.
 - **Validation:** NULL `change_public_key`, `funding_public_keys`, `funding_public_keys[i]` or `recipient_public_key` each give `NullPointer` with a specific message (`:744-779`). Invalid key bytes give `DynError` "Invalid public key: ..".
 - **Flow:**
@@ -454,49 +446,31 @@ The module renders each of these into JSON or hex. **The FFI never returns JSON 
   - Mempool failure: `DynError` "Failed to add transaction to mempool: ..".
 - **Unknown or foreign funding keys are silently skipped**, so they surface as "Wallet does not have enough funds, available=0". There is no "unknown address" error.
 - **`amount == 0`:** the FFI does not check it. (The module only checks that it parses.)
-- **Returns** the tx hash. **Module:** returns hex (`module:...cpp:1214-1279`).
+- **Returns** the tx hash and the nonce of the recipient's note. **Module:** returns `{"hash": hex, "recipient_note_nonce": hex}`.
 
-### 3.11 `channel_deposit(node, const ChannelDepositArguments*) -> Hash` - `cb/api/wallet.rs:1257-1555`
-- **Arguments:** `{optional_tip, channel_id, funding_public_key, amount, metadata*, metadata_len}`.
+### 3.10 `channel_deposit(node, const ChannelDepositArguments*) -> Hash` - `cb/api/wallet.rs`
+- **Arguments:** `{optional_tip, channel_id, funding_public_key, holder_public_key, amount, metadata*, metadata_len}`.
 - **Validation:**
   - `amount == 0`: `RuntimeError` "ChannelDeposit `amount` must be greater than zero.".
   - NULL pointers: `NullPointer`.
 - **Flow:**
-  1. `get_balance(funding_pk)` at the tip. If there is no index entry, return `NotFound` "Unknown funding address.".
-  2. Greedily select the largest notes until they cover `amount`. If they can't, return `DynError` "Insufficient funds to cover deposit amount.".
-  3. Build `[Transfer(selected → [Note(amount, pk), change?]), ChannelDeposit(channel, inputs=[transfer output 0], metadata)]`.
-  4. One ZkSig is used for both ops.
-  5. Submit to the mempool.
-- **No fee is funded here**: the Transfer has no fee margin, so the ledger may reject the tx for insufficient balance for gas.
-- **Other errors:** `DynError` "Invalid metadata: .." / "Failed to sign deposit tx: .." / "Failed to add transaction to mempool: ..".
+  1. Split a note of exactly `amount` from the funding key. If it can't, return `DynError` "Failed to split the deposit note: ..".
+  2. Deposit it as a channel note of `holder_public_key`.
+  3. Fund the fee from the funding key, sign, and submit to the mempool.
+- **Other errors:** `DynError` "Invalid metadata: .." / "Failed to push deposit op: .." / "Failed to sign deposit tx: .." / "Failed to add transaction to mempool: ..".
 - **Returns** the tx hash.
 
-### 3.12 `channel_deposit_with_notes(node, const ChannelDepositWithNotesArguments*) -> Hash` - `cb/api/wallet.rs:950-1235`
-- **Arguments:** `{optional_tip, channel_id, input_note_ids*, input_note_ids_len, metadata*, metadata_len, change_public_key, funding_public_keys**, funding_public_keys_len, max_tx_fee}`.
-- **Validation:** `input_note_ids_len == 0` gives `RuntimeError` "ChannelDeposit requires at least one input note.".
-- **Flow:** build a `ChannelDeposit` op, `fund_tx` with priority 0, then check the fee: `DynError` "tx_fee(X) exceeds max_tx_fee(Y)". Then `sign_tx`, then the mempool.
-- **Errors:** wrapped as `DynError` "Failed to push deposit op / fund tx / compute tx fee / sign tx: ..".
-- **Returns** the tx hash.
-
-### 3.13 `leader_claim(node) -> TxHash` - `cb/api/leader.rs:36-91`
-- **Flow:** the leader service builds a tx with one `LeaderClaim{rewards_root, voucher_nullifier, pk: leader funding_pk}`. The fee is funded from `funding_pk` (`max_tx_fee` default u64::MAX). The tx goes to the **mempool** and the hash is returned (`services/chain/chain-leader/src/lib.rs:784-806`, `services/wallet/src/lib.rs:1267-1435`).
-- **Nothing to claim:** wallet error `NoClaimableVoucher` (`services/wallet/src/lib.rs:1274`) gives **`ServiceError` "Failed to claim leader rewards: .."**. It is not NotFound, and no tx is created.
-- **Other errors:** relay failure gives `RelayError` "Failed to get ChainLeader relay: ..".
-- **Blocking:** **blocks with no timeout until the leader service is serving**, which needs chain Online, chain-network past IBD and Blend ready (`services/chain/chain-leader/src/lib.rs:413-439`). Calling it while Bootstrapping hangs.
-- **Module:** returns hex.
-
-### 3.14 `blend_join_as_core_node(node, const char* locator, const uint8_t* service_note_id32) -> DeclarationId([u8;32])` - `cb/api/blend.rs:30-111`
+### 3.11 `blend_join_as_core_node(node, const char* locator, uint64_t amount) -> DeclarationId([u8;32])` - `cb/api/blend.rs:30-111`
 - **Locator:** a multiaddr string, e.g. `/ip4/203.0.113.5/udp/3000/quic-v1`, ≤ 329 B.
   - The code rejects an unspecified IP (`0.0.0.0` / `::`) and a `/p2p/` component (`core/src/sdp/mod.rs:189-213`).
   - Bad UTF-8 or a bad parse gives `ValidationError` "`locator` is not valid UTF-8." / "`locator` is not a valid locator.".
-- **`service_note_id`:** Fr LE bytes. Invalid gives `ValidationError` "Invalid `service_note_id` bytes.". Null lets the node pick the smallest unlocked note held by its blend ZK key that meets the min stake; `NotFound` "blend ZK key …: holds no notes" / "… no single note meets min stake …" when none qualifies.
+- **`amount`:** the stake, taken from the SDP `funding_pk`.
 - **Flow:** compute the DeclarationId (§0.4), fund from the SDP `funding_pk`, check `max_tx_fee`, sign, mempool, `Ok(id)` (`services/blend/src/lib.rs:294-342`, `services/sdp/src/lib.rs:493-563`, `nodes/node/binary/src/generic_services/sdp/wallet.rs:40-79`).
-- **Synchronous failures** (funding, fee cap, signing because the wallet doesn't own the note, mempool) **drop the reply channel**. That surfaces as a generic `RelayError` "Failed to join blend network: Failed to receive a message from the SDP service: channel closed" (`services/sdp/src/api.rs:17-24`).
-- **Ledger-level rejections** (duplicate declaration/provider/zk id, note < min stake 1e9, note already used, nonexistent note, bad signatures; `core/src/mantle/ops/sdp/mod.rs:22-80`) happen later and are **never reported** back to the caller.
-- **No note-age requirement** for declaring.
+- **Errors:** "Failed to join blend network: ..", as `ServiceError` when the SDP service refuses (e.g. no funds) and `RelayError` when it can't be reached.
+- **Ledger-level rejections** (duplicate declaration/provider/zk id, stake < min stake 1e9, bad signatures; `core/src/mantle/ops/sdp/mod.rs:22-80`) happen later and are **never reported** back to the caller.
 - **Module:** returns hex (`module:...cpp:1667-1692`).
 
-### 3.15 PoW - `cb/api/pow.rs`
+### 3.12 PoW - `cb/api/pow.rs`
 - **`pow_start_mining` / `pow_stop_mining` / `pow_start_auto_claim` / `pow_stop_auto_claim`** (`:31-230`)
   - Each just enqueues a message and returns `OK` immediately, **even before Online**. The message is processed once the PoW service starts its loop.
   - Errors are `RelayError` only.
@@ -529,7 +503,7 @@ The module renders each of these into JSON or hex. **The FFI never returns JSON 
 {"claimable_tickets":2,"slots_until_expiry":[271,12]}
 ```
 
-### 3.16 Lifecycle - `cb/api/lifecycle.rs`
+### 3.13 Lifecycle - `cb/api/lifecycle.rs`
 - **`start_lb_node(config_path, deployment_path|NULL) → LogosBlockchainNode*`** (`:42-106`):
   - Parses the user config, rejecting unknown keys.
   - A NULL deployment uses the **embedded devnet** settings (`nodes/node/binary/src/config/deployment/mod.rs:17,46-50`).
@@ -569,7 +543,7 @@ The module renders each of these into JSON or hex. **The FFI never returns JSON 
 - **Fork choice** is `maxvalid_bg` with s_gen = floor(k / (4f)) slots (`consensus/cryptarchia-engine/src/config.rs:105-111`).
 - **What works when:**
   - Wallet calls work while Bootstrapping; they need only chain-ready plus backfill (`services/wallet/src/lib.rs:443-536`).
-  - PoW request/reply calls and `leader_claim` need Online.
+  - PoW request/reply calls need Online.
 
 ### 4.2 Time and epochs
 - **Formulas:**
@@ -622,13 +596,8 @@ The module renders each of these into JSON or hex. **The FFI never returns JSON 
   - When every target is at or above its threshold it disarms **and stops mining** (`:666-671,880-1010`).
   - A configured target that is not in `wallet.known_keys` makes PoW startup fail, and the node with it (`:515,718-745`).
 - **Leader block reward** (`ledger/src/lib.rs:63-97,388-447`): with devnet's total stake (~3e15) the inflationary term is 0. The reward is ≈ fees: leaders get 40% plus tips into `pending_rewards`, Blend gets 60%.
-- **Leader rewards and vouchers:**
-  - Every header's `voucher_cm` goes into an MMR.
-  - At the first block of a new epoch the snapshot `{root, count}` is taken and `pending_rewards` becomes `claimable_rewards` (`ledger/src/mantle/leader.rs:109-162`).
-  - **So a voucher won in epoch E is claimable from the first block of E+1.**
-  - The pool is split evenly across unclaimed vouchers, so `reward_amount` changes as others claim.
-  - The wallet stops tracking a voucher once its claim reaches the LIB (`wallet/src/lib.rs:854`).
-- **Who stakes:** leader elections draw on aged notes of *any* known key (§3.7). `funding_pk` only pays the claim fee and receives the reward.
+- **Leader rewards:** each block pays its leader a reward note right away. There is nothing to claim.
+- **Who stakes:** leader elections draw on aged notes of *any* known key (§3.7). `funding_pk` only receives the reward.
 
 ### 4.4 Fees (`core/src/mantle/transactions/tx_list/ops.rs:122-162`, `ledger/src/lib.rs:484-523`)
 - **Formula:** fee = exec_gas × `execution_base_gas_price` + storage_gas × `storage_gas_price`. `storage_gas` = the signed tx's serialized size in bytes.
@@ -676,9 +645,10 @@ The module renders each of these into JSON or hex. **The FFI never returns JSON 
 | `get_cryptarchia_info` | struct | JSON; ids as hex, slots and height as numbers, `mode` as "Online"/"Bootstrapping"/"NotStarted" |
 | `get_time_info`, `get_network_info`, `pow_claimable_rewards` | struct | JSON with numbers |
 | `wallet_get_balance` | u64 | decimal **string** |
-| `wallet_get_notes`, `wallet_get_leader_aged_notes`, `wallet_get_claimable_vouchers` | structs | JSON with hex ids and u64 values as **strings** |
+| `wallet_get_notes`, `wallet_get_leader_aged_notes` | structs | JSON with hex ids and u64 values as **strings** |
 | `pow_status` | struct | JSON; `tick` as `{unit:"seconds"/"slots", value}`; `threshold`/`balance` as strings; `balance:null` when the FFI says none |
-| `wallet_transfer_funds`, `channel_deposit*`, `leader_claim`, `pow_claim`, `submit_signed_transaction`, `blend_join_as_core_node` | Hash | lowercase hex |
+| `wallet_transfer_funds` | struct | JSON with hex values |
+| `channel_deposit`, `pow_claim`, `submit_signed_transaction`, `blend_join_as_core_node` | Hash | lowercase hex |
 | `wallet_get_known_addresses` | addresses | vector of hex strings |
 
 **Input checks the module does before reaching the FFI** (so the mock never sees these inputs):
@@ -688,4 +658,4 @@ The module renders each of these into JSON or hex. **The FFI never returns JSON 
 - Metadata must be even-length hex.
 - The node handle must exist.
 
-**Tip arguments:** the module always passes a NULL tip to `get_balance` and `get_claimable_vouchers`. `get_wallet_notes`, `get_leader_aged_notes`, `transfer_funds` and `channel_deposit*` forward the caller's optional tip (NULL when it is empty).
+**Tip arguments:** the module always passes a NULL tip to `get_balance`. `get_wallet_notes`, `get_leader_aged_notes`, `transfer_funds` and `channel_deposit` forward the caller's optional tip (NULL when it is empty).

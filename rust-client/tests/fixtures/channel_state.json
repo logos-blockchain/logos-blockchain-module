@@ -10,6 +10,5 @@
  "tip_sequencer": 0,
  "tip_sequencer_starting_slot": 689000,
  "posting_timeframe": 0,
- "posting_timeout": 0,
- "transfer_threshold": 1
+ "posting_timeout": 0
 }
