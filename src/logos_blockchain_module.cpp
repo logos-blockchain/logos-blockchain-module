@@ -88,6 +88,27 @@ namespace {
         return s;
     }
 
+    // Fixes keystore permissions to match v0.5.0 requirements.
+    // Older versions were not compatible.
+    void restrict_keystore(const fs::path& config_path) {
+        const fs::path keystore = config_path.parent_path() / "keystore.yaml";
+        constexpr fs::perms others = fs::perms::group_all | fs::perms::others_all;
+        std::error_code ec;
+        const fs::file_status status = fs::status(keystore, ec);
+        if (!fs::is_regular_file(status) || (status.permissions() & others) == fs::perms::none)
+            return;
+        fs::permissions(keystore, others, fs::perm_options::remove, ec);
+        if (ec) {
+            fprintf(stderr, "Could not restrict keystore %s: %s\n", keystore.c_str(), ec.message().c_str());
+            return;
+        }
+        fprintf(
+            stderr,
+            "WARNING: other users could access keystore %s. It is now restricted to its owner.\n",
+            keystore.c_str()
+        );
+    }
+
     // Use the C API type Hash (from logos_blockchain.h) to define address/hash byte size.
     constexpr int ADDRESS_BYTES = sizeof(Hash);
     constexpr int TX_HASH_BYTES = sizeof(TxHash);
@@ -802,6 +823,7 @@ StdLogosResult LogosBlockchainModule::generate_user_config(const std::string& js
 
     const OwnedGenerateConfigArgs owned_args(parsed_args);
 
+    restrict_keystore(resolved_output);
     OperationStatus status = ::generate_user_config(owned_args.ffi_args);
     if (!is_ok(&status)) {
         return result::err(operation_status::take_message(status));
@@ -835,6 +857,7 @@ StdLogosResult LogosBlockchainModule::start(const std::string& config_path, cons
     const char* config_path_ptr = effective_config_path.empty() ? nullptr : effective_config_path.c_str();
     const char* deployment_ptr = deployment_path.empty() ? nullptr : deployment_path.c_str();
 
+    restrict_keystore(effective_config_path);
     auto [value, error] = start_lb_node(config_path_ptr, deployment_ptr);
     if (!is_ok(&error)) {
         return result::err(operation_status::take_message(error));
@@ -965,6 +988,7 @@ StdLogosResult LogosBlockchainModule::participate(
     const uint16_t port = static_cast<uint16_t>(external_port);
     const uint16_t* external_port_ptr = port == 0 ? nullptr : &port;
 
+    restrict_keystore(config);
     OperationStatus status = ::participate(config.c_str(), output.c_str(), external_address_ptr, external_port_ptr);
     return result::from_operation_status(status);
 }
@@ -972,6 +996,7 @@ StdLogosResult LogosBlockchainModule::participate(
 StdLogosResult LogosBlockchainModule::show_config(const std::string& config_path) {
     const std::string config = localPathFromFileUrl(config_path);
 
+    restrict_keystore(config);
     auto [value, error] = ::show_config(config.c_str());
     if (!is_ok(&error)) {
         return result::err(operation_status::take_message(error));
@@ -1311,6 +1336,7 @@ StdLogosResult LogosBlockchainModule::read_pow_config(const std::string& config_
 StdLogosResult LogosBlockchainModule::get_peer_id(const std::string& config_path) {
     const std::string config = localPathFromFileUrl(config_path);
 
+    restrict_keystore(config);
     auto [value, error] = ::get_peer_id(config.c_str());
     if (!is_ok(&error)) {
         return result::err(operation_status::take_message(error));
@@ -1332,6 +1358,7 @@ StdLogosResult LogosBlockchainModule::get_deployment_info(
     const std::string deployment_path = localPathFromFileUrl(deployment);
     const char* deployment_ptr = deployment_path.empty() ? nullptr : deployment_path.c_str();
 
+    restrict_keystore(config);
     auto [value, error] = ::get_deployment_info(config.c_str(), deployment_ptr);
     if (!is_ok(&error)) {
         return result::err(operation_status::take_message(error));

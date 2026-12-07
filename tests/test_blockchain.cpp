@@ -709,6 +709,19 @@ LOGOS_TEST(start_fails_when_lib_blocks_subscription_fails) {
     LOGOS_ASSERT_FALSE(module.start(tmpDir.filePath("config.json"), "").success);
 }
 
+LOGOS_TEST(start_restricts_the_keystore_to_its_owner) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    const fs::path keystore = tmpDir.path / "keystore.yaml";
+    writeFile(keystore, "");
+    fs::permissions(keystore, static_cast<fs::perms>(0644));
+
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+    LOGOS_ASSERT_TRUE(fs::status(keystore).permissions() == static_cast<fs::perms>(0600));
+    delete module;
+}
+
 LOGOS_TEST(start_returns_1_when_already_running) {
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;
