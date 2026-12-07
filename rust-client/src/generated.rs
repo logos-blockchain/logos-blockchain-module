@@ -1849,6 +1849,69 @@ impl BlockchainModuleClient {
         });
     }
 
+    pub fn blend_requirements(&self) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![]);
+        let value = self.proxy.call_json("blend_requirements", &args)?;
+        Ok(value)
+    }
+
+    /// [`Self::blend_requirements`] with a per-call timeout: THIS call gives up after
+    /// `timeout` instead of waiting for the protocol default (20s).
+    /// The bound is threaded down to the call and stored nowhere, so
+    /// the next call through the same client — with a different
+    /// timeout, or with none — is unaffected.
+    ///
+    /// Fails with `LogosError::InvalidTimeout` if the duration cannot be
+    /// expressed on the protocol ABI (sub-millisecond, or longer than
+    /// ~24.8 days). It is refused, never clamped.
+    ///
+    /// A parallel entry point rather than a parameter on [`Self::blend_requirements`]:
+    /// Rust has neither overloading nor default arguments, so the
+    /// parameter would break every existing call site. STOPGAP — a later
+    /// breaking release folds this back into the single entry point.
+    pub fn blend_requirements_with_timeout(&self, timeout: std::time::Duration) -> Result<serde_json::Value, LogosError> {
+        let args = serde_json::Value::Array(vec![]);
+        let value = self.proxy.call_json_with_timeout("blend_requirements", &args, timeout)?;
+        Ok(value)
+    }
+
+    /// Async twin of [`Self::blend_requirements`]: fire the call and receive the typed
+    /// result in `callback` once it lands — the Rust analog of the C++
+    /// client's `blend_requirementsAsync`. The callback runs from the protocol
+    /// completion path (the module's Qt event loop), so it fires after
+    /// the current method returns, never inline.
+    pub fn blend_requirements_async<F>(&self, callback: F)
+    where
+        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
+    {
+        let args = serde_json::Value::Array(vec![]);
+        self.proxy.call_json_async("blend_requirements", &args, move |result| {
+            callback(result.and_then(|value| Ok(value)));
+        });
+    }
+
+    /// [`Self::blend_requirements_async`] with a per-call timeout — the async half of
+    /// [`Self::blend_requirements_with_timeout`]. The bound applies to THIS call only;
+    /// nothing is stored on the client.
+    ///
+    /// A duration the protocol ABI cannot express (sub-millisecond, or
+    /// longer than ~24.8 days) is delivered to `callback` as
+    /// `LogosError::InvalidTimeout`, synchronously and with nothing sent,
+    /// which is how every other undispatchable async call is reported.
+    ///
+    /// STOPGAP, like its sync twin: Rust cannot overload
+    /// [`Self::blend_requirements_async`], so the bounded form needs its own name until a
+    /// breaking release makes `timeout` a parameter of the one entry point.
+    pub fn blend_requirements_async_with_timeout<F>(&self, timeout: std::time::Duration, callback: F)
+    where
+        F: FnOnce(Result<serde_json::Value, LogosError>) + Send + 'static,
+    {
+        let args = serde_json::Value::Array(vec![]);
+        self.proxy.call_json_async_with_timeout("blend_requirements", &args, timeout, move |result| {
+            callback(result.and_then(|value| Ok(value)));
+        });
+    }
+
     pub fn get_chain_id(&self) -> Result<serde_json::Value, LogosError> {
         let args = serde_json::Value::Array(vec![]);
         let value = self.proxy.call_json("get_chain_id", &args)?;
