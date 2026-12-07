@@ -57,7 +57,7 @@ exact shapes and where each one comes from.
 - **Calling the FFI from a stream callback aborts the process,** like the real
   panic.
 - **Wallet.**
-  - A known key with no notes is `NotFound "Unknown wallet address."`, not 0.
+  - A known key with no notes is `NotFound`, not 0.
   - Funding picks the largest notes first and reserves them until the tx lands,
     and for `pending_note_expiry_blocks` after it is rejected.
   - Fees are execution gas plus bytes, with both prices at 1 (about 900–1200 for a

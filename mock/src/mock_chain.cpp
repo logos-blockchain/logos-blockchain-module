@@ -1522,7 +1522,7 @@ std::optional<uint64_t> Node::balance(const Bytes32& pk, const Bytes32* tip, Err
                 total += n.value;
         }
     if (!any) {
-        err = {kNotFound, "Unknown wallet address."};
+        err = {kNotFound, "Failed to get balance: The requested address could not be found in the wallet"};
         return std::nullopt;
     }
     return total;
@@ -1545,7 +1545,7 @@ std::optional<WalletNotesView> Node::walletNotes(const Bytes32& pk, const Bytes3
                 v.notes.push_back(n);
         }
     if (!any) {
-        err = {kNotFound, "Unknown wallet address."};
+        err = {kNotFound, "Failed to get balance: The requested address could not be found in the wallet"};
         return std::nullopt;
     }
     return v;
@@ -1637,7 +1637,7 @@ Bytes32 Node::channelDeposit(const Bytes32& channel, const Bytes32& fundingPk, u
         if (n.pk == fundingPk && !n.channel)
             notes.push_back(n);
     if (notes.empty()) {
-        err = {kNotFound, "Unknown funding address."};
+        err = {kNotFound, "Failed to deposit to channel: Unknown funding address."};
         return {};
     }
     std::sort(notes.begin(), notes.end(), [](const Note& a, const Note& b) { return a.value > b.value; });
