@@ -9,7 +9,7 @@
 
   inputs = {
     logos-module-builder.url = "github:logos-co/logos-module-builder/0.3.1";
-    logos-blockchain.url = "github:logos-blockchain/logos-blockchain?ref=0.4.0";
+    logos-blockchain.url = "github:logos-blockchain/logos-blockchain/b6ad6bdb5bf5a8f4977cbf89f610aebc213ec6cf";
   };
 
   outputs = inputs@{ self, logos-module-builder, ... }:
@@ -89,7 +89,7 @@
         in
         rustPlatform.buildRustPackage {
           pname = "blockchain_client_example";
-          version = "0.0.999";
+          version = "0.0.0";
           src = pkgs.runCommand "blockchain-client-example-src" {} ''
             mkdir -p $out
             cp -r ${./rust-client} $out/rust-client

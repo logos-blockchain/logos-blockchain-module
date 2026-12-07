@@ -159,6 +159,11 @@ OperationStatus free_cstring(char* pointer) {
     return ok();
 }
 
+void free_operation_status(OperationStatus status) {
+    if (status.message)
+        free_cstring(status.message);
+}
+
 // ---- lifecycle ----------------------------------------------------------------
 
 FfiInitializedLogosBlockchainNodeResult start_lb_node(const char* config_path, const char* custom_deployment_path) {
@@ -214,6 +219,14 @@ FfiGetChainIdResult get_chain_id(const LogosBlockchainNode* node) {
     NODE_OR_RETURN(FfiGetChainIdResult)
     FfiGetChainIdResult r{};
     r.value = ownedString(n->chainId());
+    r.error = ok();
+    return r;
+}
+
+FfiGetForkDigestResult get_fork_digest(const LogosBlockchainNode* node) {
+    NODE_OR_RETURN(FfiGetForkDigestResult)
+    FfiGetForkDigestResult r{};
+    r.value = ownedString(n->forkDigest());
     r.error = ok();
     return r;
 }

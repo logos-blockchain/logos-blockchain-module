@@ -170,7 +170,7 @@ impl BlockchainModuleClient {
     }
 
     pub fn balance(&self, address_hex: &str) -> Result<Value, ModuleError> {
-        let v = reply::unwrap("wallet_get_balance", self.wallet_get_balance(address_hex))?;
+        let v = reply::unwrap("wallet_get_balance", self.wallet_get_balance(address_hex, None))?;
         parse_amount("wallet_get_balance", &v)
     }
     pub fn balance_async<F>(&self, address_hex: &str, callback: F)
@@ -179,6 +179,7 @@ impl BlockchainModuleClient {
     {
         self.wallet_get_balance_async(
             address_hex,
+            None,
             adapt(
                 |reply| reply::unwrap("wallet_get_balance", reply).and_then(|v| parse_amount("wallet_get_balance", &v)),
                 callback,
@@ -241,13 +242,16 @@ impl BlockchainModuleClient {
     }
 
     pub fn claimable_vouchers(&self) -> Result<ClaimableVouchers, ModuleError> {
-        typed::<ClaimableVouchers>("wallet_get_claimable_vouchers")(self.wallet_get_claimable_vouchers())
+        typed::<ClaimableVouchers>("wallet_get_claimable_vouchers")(self.wallet_get_claimable_vouchers(None))
     }
     pub fn claimable_vouchers_async<F>(&self, callback: F)
     where
         F: FnOnce(Result<ClaimableVouchers, ModuleError>) + Send + 'static,
     {
-        self.wallet_get_claimable_vouchers_async(adapt(typed::<ClaimableVouchers>("wallet_get_claimable_vouchers"), callback));
+        self.wallet_get_claimable_vouchers_async(
+            None,
+            adapt(typed::<ClaimableVouchers>("wallet_get_claimable_vouchers"), callback),
+        );
     }
 
     pub fn fund_tx(&self, request: &WalletFundRequestBody) -> Result<WalletFundResponseBody, ModuleError> {
@@ -408,6 +412,12 @@ impl BlockchainModuleClient {
 
     pub fn chain_id(&self) -> Result<String, ModuleError> {
         text("get_chain_id")(self.get_chain_id())
+    }
+
+    /// Fork digest a transaction signed now must carry, as hex. It changes when
+    /// an era starts, so fetch it right before signing.
+    pub fn fork_digest(&self) -> Result<String, ModuleError> {
+        text("get_fork_digest")(self.get_fork_digest())
     }
 
     pub fn network_info(&self) -> Result<NetworkInfo, ModuleError> {

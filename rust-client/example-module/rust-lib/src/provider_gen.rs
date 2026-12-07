@@ -178,12 +178,12 @@ pub fn install<T: BlockchainClientExampleModule + Default>() {
                                  }
             "version" => {
                                      if !args.is_empty() { return Some(logos_rust_sdk::args::invalid_args("blockchain_client_example", 0, args.len())); }
-                                     let result = "0.0.999".to_string();
+                                     let result = "0.0.0".to_string();
                                      Some(serde_json::Value::from(result))
                                  }
             "lidl" => {
                                      if !args.is_empty() { return Some(logos_rust_sdk::args::invalid_args("blockchain_client_example", 0, args.len())); }
-                                     let result = "module blockchain_client_example {\n  version \"0.0.999\"\n  description \"Example Rust module that polls blockchain_module's cryptarchia height every 5 seconds through the generated logos-blockchain-client crate.\"\n  depends [blockchain_module]\n\n  method last_height() -> int description \"Chain height from the most recent successful poll, or -1 if none has succeeded yet.\"\n  method poll_count() -> int description \"Number of polls attempted since the module was loaded.\"\n  method last_info() -> tstr description \"Raw JSON of the most recent successful get_cryptarchia_info reply, or empty.\"\n  method last_error() -> tstr description \"Error text of the most recent failed poll, or empty if the last poll succeeded.\"\n  method poll_now() -> int description \"Polls once, synchronously, and returns the height (or -1 on failure).\"\n}\n".to_string();
+                                     let result = "module blockchain_client_example {\n  version \"0.0.0\"\n  description \"Example Rust module that polls blockchain_module's cryptarchia height every 5 seconds through the generated logos-blockchain-client crate.\"\n  depends [blockchain_module]\n\n  method last_height() -> int description \"Chain height from the most recent successful poll, or -1 if none has succeeded yet.\"\n  method poll_count() -> int description \"Number of polls attempted since the module was loaded.\"\n  method last_info() -> tstr description \"Raw JSON of the most recent successful get_cryptarchia_info reply, or empty.\"\n  method last_error() -> tstr description \"Error text of the most recent failed poll, or empty if the last poll succeeded.\"\n  method poll_now() -> int description \"Polls once, synchronously, and returns the height (or -1 on failure).\"\n}\n".to_string();
                                      Some(serde_json::Value::from(result))
                                  }
             _ => None,

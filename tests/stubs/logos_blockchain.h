@@ -36,9 +36,10 @@ typedef enum OperationStatusCode {
     OperationStatusCode_StopError = 10,
     OperationStatusCode_ConfigurationError = 11,
     OperationStatusCode_ValidationError = 12,
+    OperationStatusCode_NodeStopped = 13,
 } OperationStatusCode;
 
-// Operation status: code + Rust-allocated error message (free with free_cstring).
+// Operation status: code + Rust-allocated error message (free with free_operation_status).
 typedef struct {
     OperationStatusCode code;
     char* message;
@@ -259,7 +260,6 @@ typedef struct {
 // Blend status enums. cbindgen prefixes DeclarationState and ProofStateKind with their name.
 typedef enum {
     DeclarationState_NotDeclared,
-    DeclarationState_Pending,
     DeclarationState_Activating,
     DeclarationState_Active,
     DeclarationState_Inactive,
@@ -398,6 +398,7 @@ typedef struct { Hash value; OperationStatus error; } FfiPoWClaimResult;
 typedef struct { PoWClaimableRewards value; OperationStatus error; } FfiPoWClaimableRewardsResult;
 typedef struct { PoWStatus value; OperationStatus error; } FfiPoWStatusResult;
 typedef struct { char* value; OperationStatus error; } FfiGetChainIdResult;
+typedef struct { char* value; OperationStatus error; } FfiGetForkDigestResult;
 typedef struct { char* value; OperationStatus error; } FfiGetOpenMetricsResult;
 typedef struct { char* value; OperationStatus error; } FfiGetBuildVersionInfoResult;
 typedef struct { NetworkInfo value; OperationStatus error; } FfiNetworkInfoResult;
@@ -447,7 +448,7 @@ OperationStatus remove_key(
 StringResult get_peer_id(const char* config_path);
 
 // Wallet
-BalanceResult get_balance(LogosBlockchainNode* node, const uint8_t* address, const void* reserved);
+BalanceResult get_balance(LogosBlockchainNode* node, const uint8_t* address, const HeaderId* optional_tip);
 TransferHashResult transfer_funds(LogosBlockchainNode* node, const TransferFundsArguments* args);
 FfiLeaderClaimResult leader_claim(LogosBlockchainNode* node);
 KnownAddressesResult get_known_addresses(LogosBlockchainNode* node);
@@ -489,6 +490,7 @@ OperationStatus free_blend_status(BlendStatus status);
 
 // Chain
 FfiGetChainIdResult get_chain_id(const LogosBlockchainNode* node);
+FfiGetForkDigestResult get_fork_digest(const LogosBlockchainNode* node);
 FfiGetOpenMetricsResult get_open_metrics(const LogosBlockchainNode* node);
 
 // Version
@@ -525,6 +527,7 @@ OperationStatus pow_set_mining_settings(const LogosBlockchainNode* node, const c
 OperationStatus pow_set_auto_claim_settings(const LogosBlockchainNode* node, const char* settings_json);
 
 OperationStatus free_cstring(char* s);
+void free_operation_status(OperationStatus status);
 
 #ifdef __cplusplus
 }

@@ -672,7 +672,7 @@ The module renders each of these into JSON or hex. **The FFI never returns JSON 
 |---|---|---|
 | `newBlock` event | `subscribe_to_new_blocks` | wraps it as `{"block":"<json string>"}` (double-encoded); NULL becomes `null` |
 | `processedBlock` / `libBlock` | streams | raw pass-through; NULL becomes `null` |
-| `get_block`, `get_blocks`, `get_transaction`, `get_block_events`, `get_channel_state`, `blend_info`, `wallet_fund_tx`, `get_chain_id` | string | pass-through |
+| `get_block`, `get_blocks`, `get_transaction`, `get_block_events`, `get_channel_state`, `blend_info`, `wallet_fund_tx`, `get_chain_id`, `get_fork_digest` | string | pass-through |
 | `get_cryptarchia_info` | struct | JSON; ids as hex, slots and height as numbers, `mode` as "Online"/"Bootstrapping"/"NotStarted" |
 | `get_time_info`, `get_network_info`, `pow_claimable_rewards` | struct | JSON with numbers |
 | `wallet_get_balance` | u64 | decimal **string** |

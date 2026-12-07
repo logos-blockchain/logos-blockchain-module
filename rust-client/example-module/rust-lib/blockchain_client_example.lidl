@@ -1,5 +1,5 @@
 module blockchain_client_example {
-  version "0.0.999"
+  version "0.0.0"
   description "Example Rust module that polls blockchain_module's cryptarchia height every 5 seconds through the generated logos-blockchain-client crate."
   depends [blockchain_module]
 

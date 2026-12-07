@@ -22,6 +22,10 @@ std::string g_lastGeneratedLogsPath;
 // sentinel "<null>".
 std::string g_lastPowClaimAddress;
 
+// Same, for the tip passed to the most recent get_balance or
+// get_claimable_vouchers call.
+std::string g_lastOptionalTip;
+
 // Captures the callbacks passed to the subscription calls so tests can drive
 // the streams (including the NULL end-of-stream sentinel).
 BlockCallback g_lastNewBlockCallback = nullptr;
@@ -44,6 +48,10 @@ static OperationStatus make_status(int code) {
     s.code = static_cast<OperationStatusCode>(code);
     s.message = code != 0 ? strdup("mock error") : nullptr;
     return s;
+}
+
+static void record_optional_tip(const HeaderId* tip) {
+    g_lastOptionalTip = tip ? std::string(reinterpret_cast<const char*>(tip), sizeof(HeaderId)) : "<null>";
 }
 
 extern "C" {
@@ -156,8 +164,9 @@ OperationStatus subscribe_to_lib_blocks(LogosBlockchainNode* node, BlockCallback
     return make_status(LOGOS_CMOCK_RETURN(int, "subscribe_to_lib_blocks"));
 }
 
-BalanceResult get_balance(LogosBlockchainNode* node, const uint8_t* address, const void* reserved) {
+BalanceResult get_balance(LogosBlockchainNode* node, const uint8_t* address, const HeaderId* optional_tip) {
     LOGOS_CMOCK_RECORD("get_balance");
+    record_optional_tip(optional_tip);
     BalanceResult result;
     result.value = static_cast<uint64_t>(LOGOS_CMOCK_RETURN(int, "get_balance_value"));
     result.error = make_status(LOGOS_CMOCK_RETURN(int, "get_balance_error"));
@@ -208,6 +217,7 @@ OperationStatus free_known_addresses(KnownAddresses addrs) {
 
 FfiClaimableVouchersResult get_claimable_vouchers(LogosBlockchainNode* node, const HeaderId* optional_tip) {
     LOGOS_CMOCK_RECORD("get_claimable_vouchers");
+    record_optional_tip(optional_tip);
     FfiClaimableVouchersResult result;
     int err = LOGOS_CMOCK_RETURN(int, "get_claimable_vouchers_error");
     result.error = make_status(err);
@@ -474,6 +484,15 @@ FfiGetChainIdResult get_chain_id(const LogosBlockchainNode* node) {
     return result;
 }
 
+FfiGetForkDigestResult get_fork_digest(const LogosBlockchainNode* node) {
+    LOGOS_CMOCK_RECORD("get_fork_digest");
+    FfiGetForkDigestResult result;
+    const char* fork_digest = LOGOS_CMOCK_RETURN_STRING("get_fork_digest");
+    result.value = fork_digest ? strdup(fork_digest) : nullptr;
+    result.error = make_status(LOGOS_CMOCK_RETURN(int, "get_fork_digest_error"));
+    return result;
+}
+
 FfiGetOpenMetricsResult get_open_metrics(const LogosBlockchainNode* node) {
     LOGOS_CMOCK_RECORD("get_open_metrics");
     FfiGetOpenMetricsResult result;
@@ -722,6 +741,11 @@ OperationStatus free_cstring(char* s) {
     LOGOS_CMOCK_RECORD("free_cstring");
     free(s);
     return make_status(0);
+}
+
+void free_operation_status(OperationStatus status) {
+    LOGOS_CMOCK_RECORD("free_operation_status");
+    free(status.message);
 }
 
 } // extern "C"

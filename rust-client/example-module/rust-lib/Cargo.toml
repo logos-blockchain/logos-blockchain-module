@@ -1,6 +1,6 @@
 [package]
 name = "blockchain_client_example"
-version = "0.0.999"
+version = "0.0.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Example Logos module: polls blockchain_module's chain height through logos-blockchain-client"
