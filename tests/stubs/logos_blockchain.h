@@ -256,6 +256,101 @@ typedef struct {
     FfiOption_BlendRewardEstimate estimate;
 } BlendRewards;
 
+// Blend status enums. cbindgen prefixes DeclarationState and ProofStateKind with their name.
+typedef enum {
+    DeclarationState_NotDeclared,
+    DeclarationState_Pending,
+    DeclarationState_Activating,
+    DeclarationState_Active,
+    DeclarationState_Inactive,
+    DeclarationState_Withdrawn,
+} DeclarationState;
+
+typedef enum {
+    ProofStateKind_Pending,
+    ProofStateKind_Accepted,
+    ProofStateKind_Failed,
+    ProofStateKind_NotRequired,
+} ProofStateKind;
+
+typedef enum {
+    NoProof,
+    DeclarationNotFound,
+    FundingFailed,
+    TransactionBuildFailed,
+    MempoolRejected,
+    FirstEpoch,
+    NetworkBelowMinimum,
+    NotInActivityEpoch,
+} ProofReason;
+
+typedef struct { uint8_t _0[32]; } DeclarationId;
+typedef struct { bool is_some; uint32_t value; } FfiOption_u32;
+typedef struct { bool is_some; ProofReason value; } FfiOption_ProofReason;
+
+typedef struct {
+    ProofStateKind kind;
+    FfiOption_ProofReason reason;
+} ProofState;
+
+typedef struct {
+    char** locators;
+    uintptr_t len;
+} Locators;
+
+typedef struct {
+    uint8_t provider_id[32];
+    uint8_t locked_note_id[32];
+    Locators locators;
+    uint8_t zk_id[32];
+    uint32_t created_epoch;
+    FfiOption_u32 withdraw_at;
+} Declaration;
+
+// The node's Blend declaration in the ledger.
+typedef struct {
+    DeclarationId id;
+    Declaration declaration;
+    uint32_t first_epoch_in_snapshot;
+} DeclarationStatus;
+
+typedef struct { bool is_some; DeclarationStatus value; } FfiOption_DeclarationStatus;
+
+// The node's Blend activity proof for the activity epoch.
+typedef struct {
+    FfiOption_u32 activity_epoch;
+    ProofState proof_state;
+    uint32_t last_active_epoch;
+    FfiOption_Value last_fee;
+} ActivityStatus;
+
+typedef struct { bool is_some; ActivityStatus value; } FfiOption_ActivityStatus;
+
+typedef struct {
+    uintptr_t total;
+    uintptr_t healthy;
+} EpochPeers;
+
+typedef struct {
+    EpochPeers epoch_peers;
+    uintptr_t tokens_collected_in_current_epoch;
+} CoreStatus;
+
+typedef struct { bool is_some; CoreStatus value; } FfiOption_CoreStatus;
+
+typedef struct {
+    DeclarationState declaration_state;
+    uint32_t current_epoch;
+    FfiOption_DeclarationStatus declaration;
+    FfiOption_ActivityStatus activity;
+} SdpBlendStatus;
+
+// The node's Blend status. core is set only on a core node.
+typedef struct {
+    SdpBlendStatus sdp;
+    FfiOption_CoreStatus core;
+} BlendStatus;
+
 // libp2p connectivity counters (plain values, no free call needed)
 typedef struct {
     size_t n_peers;
@@ -295,6 +390,7 @@ typedef struct { char* value; OperationStatus error; } StringResult;
 typedef struct { BlendRequirements value; OperationStatus error; } FfiBlendRequirementsResult;
 typedef struct { BlendWithdrawal value; OperationStatus error; } FfiStatusResult_BlendWithdrawal;
 typedef struct { BlendRewards value; OperationStatus error; } FfiBlendRewardsResult;
+typedef struct { BlendStatus value; OperationStatus error; } FfiBlendStatusResult;
 typedef struct { CryptarchiaInfo* value; OperationStatus error; } CryptarchiaInfoResult;
 typedef struct { TimeInfo* value; OperationStatus error; } TimeInfoResult;
 typedef struct { Hash value; OperationStatus error; } SubmitTransactionResult;
@@ -388,6 +484,8 @@ StringResult blend_info(LogosBlockchainNode* node);
 FfiBlendRequirementsResult blend_requirements(const LogosBlockchainNode* node);
 FfiStatusResult_BlendWithdrawal blend_withdraw(const LogosBlockchainNode* node);
 FfiBlendRewardsResult blend_rewards(const LogosBlockchainNode* node);
+FfiBlendStatusResult blend_status(const LogosBlockchainNode* node);
+OperationStatus free_blend_status(BlendStatus status);
 
 // Chain
 FfiGetChainIdResult get_chain_id(const LogosBlockchainNode* node);
