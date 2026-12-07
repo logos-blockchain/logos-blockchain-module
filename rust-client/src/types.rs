@@ -11,7 +11,7 @@ pub use lb_core::{
         ops::channel::ChannelId, transactions::states::Unverified,
     },
 };
-pub use lb_http_api_common::bodies::wallet::{
+pub use lb_api_common::bodies::wallet::{
     claimable_vouchers::ClaimableVoucherInfoResponseBody as ClaimableVoucher,
     fund::{WalletFundRequestBody, WalletFundResponseBody},
 };

@@ -390,7 +390,7 @@ The module renders each of these into JSON or hex. **The FFI never returns JSON 
 - **Tip resolution:** a NULL tip first calls `get_cryptarchia_info` and uses its tip.
 - **Errors:**
   - Address bytes that are not a valid Fr: `DynError` "Invalid wallet address: ..".
-  - **`NotFound` "Unknown wallet address."** whenever the address has no entry in the wallet's per-key note index at that tip (`wallet/src/lib.rs:330-337`). That covers:
+  - **`NotFound` "Failed to get balance: The requested address could not be found in the wallet"** whenever the address has no entry in the wallet's per-key note index at that tip (`wallet/src/lib.rs:330-337`). That covers:
     - a key not in `wallet.known_keys` (never indexed, `wallet/src/lib.rs:519`);
     - **a known key that currently holds zero notes** (the entry is removed when its last note is spent, `wallet/src/lib.rs:633-641`).
 
@@ -462,7 +462,7 @@ The module renders each of these into JSON or hex. **The FFI never returns JSON 
   - `amount == 0`: `RuntimeError` "ChannelDeposit `amount` must be greater than zero.".
   - NULL pointers: `NullPointer`.
 - **Flow:**
-  1. `get_balance(funding_pk)` at the tip. If there is no index entry, return `NotFound` "Unknown funding address.".
+  1. `get_balance(funding_pk)` at the tip. If there is no index entry, return `NotFound` "Failed to deposit to channel: Unknown funding address.".
   2. Greedily select the largest notes until they cover `amount`. If they can't, return `DynError` "Insufficient funds to cover deposit amount.".
   3. Build `[Transfer(selected → [Note(amount, pk), change?]), ChannelDeposit(channel, inputs=[transfer output 0], metadata)]`.
   4. One ZkSig is used for both ops.

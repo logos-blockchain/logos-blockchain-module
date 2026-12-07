@@ -276,7 +276,7 @@ sections:
           ADDR=$(logosctl call blockchain_module wallet_get_known_addresses | grep -o '[0-9a-f]\{64\}' | head -1)
           logosctl call blockchain_module wallet_get_balance "$ADDR"
         expect_contains:
-          - "Unknown wallet address."
+          - "The requested address could not be found in the wallet"
         post_text: |
           Two different notions of "known" are in play: the wallet holds the
           *key*, but the *ledger* has no entry for that address until the chain
