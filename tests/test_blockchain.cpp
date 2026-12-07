@@ -1037,7 +1037,7 @@ LOGOS_TEST(wallet_transfer_funds_with_optional_tip) {
 
     StdLogosResult result = module->wallet_transfer_funds(VALID_HEX, {VALID_HEX}, VALID_HEX, "100", VALID_HEX);
     LOGOS_ASSERT_TRUE(result.success);
-    LOGOS_ASSERT_EQ(static_cast<int>(result.value.get<std::string>().length()), 64);
+    LOGOS_ASSERT_TRUE(contains(result.value.get<std::string>(), "\"hash\":"));
     delete module;
 }
 
