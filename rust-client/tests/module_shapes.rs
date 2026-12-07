@@ -80,7 +80,8 @@ fn network_info_decodes() {
 fn leader_aged_notes_decode() {
     let notes: LeaderAgedNotes = decode(
         r#"{"tip":"c41a7e0b5d3f2a1908e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281","total_value":"1500",
-            "notes":[{"id":"0100000000000000000000000000000000000000000000000000000000000000","value":"1500",
+            "notes":[{"commitment":"0100000000000000000000000000000000000000000000000000000000000000",
+                      "note_set":"channel:c41a7e0b5d3f2a1908e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281","value":"1500",
                       "public_key":"41fe8c0a3b1d2e4f5061728394a5b6c7d8e9fa0b1c2d3e4f5061728394a5b60c"}]}"#,
     );
     assert_eq!(notes.total_value, 1500);

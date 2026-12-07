@@ -53,7 +53,7 @@ exact shapes and where each one comes from.
   - `get_blocks` returns finalized blocks only. `get_transaction` only knows this
     node's txs and those it saw in the last 10 minutes.
 - **Calls that block until Online, with no timeout.** `pow_status`,
-  `pow_claimable_rewards`, `pow_claim` and `leader_claim`.
+  `pow_claimable_rewards` and `pow_claim`.
 - **Calling the FFI from a stream callback aborts the process,** like the real
   panic.
 - **Wallet.**
@@ -62,22 +62,19 @@ exact shapes and where each one comes from.
     and for `pending_note_expiry_blocks` after it is rejected.
   - Fees are execution gas plus bytes, with both prices at 1 (about 900–1200 for a
     transfer).
-  - `channel_deposit` funds no fee, so the ledger drops it. Use
-    `channel_deposit_with_notes`.
+  - `channel_deposit` pays the amount and the fee from the funding key.
 - **PoW.**
   - While mining and Online, each block may yield tickets, capped at
     `max_tickets_per_block`. Tickets expire after `slot_window` slots.
   - Claims mint `epoch_reward` per ticket, minus the fee, to the claim address.
     Auto-claim follows the config targets and stops mining once they are all met.
 - **Leader.** Aged notes (created ≥ 2 epochs ago) win slots in proportion to their
-  stake. A voucher becomes claimable the next epoch, and `leader_claim` mints the
-  reward to the leader funding key.
+  stake. A won block pays its reward to the leader funding key right away.
 - **Blend.**
-  - `blend_join_as_core_node` validates the locator and note, pays the fee from the
-    SDP funding key and returns the declaration id once the tx is in the mempool.
-    Any funding or signing failure is the generic "channel closed" `RelayError`.
-  - The ledger rejects a declaration that is a duplicate, uses a spent note, uses a
-    note below `min_stake`, or uses an already locked note. It does so silently.
+  - `blend_join_as_core_node` validates the locator, pays the stake and the fee from
+    the SDP funding key and returns the declaration id once the tx is in the mempool.
+  - The ledger rejects a declaration that is a duplicate or stakes less than
+    `min_stake`. It does so silently.
   - An accepted declaration from epoch E puts the node in the core set from E+2.
     `blend_info().core_info` is set while it is a member.
   - Each epoch the node posts an activity proof from the SDP funding key (if it was
@@ -85,11 +82,10 @@ exact shapes and where each one comes from.
     epochs drops it out.
   - Rewards for epoch N arrive in the first block of N+2, as `SdpRewardDistributed`
     header events and a note on the BlendZk key.
-  - The locked stake note stays in `wallet_get_notes` and the balance, as on the
-    real node.
+  - The stake leaves `wallet_get_notes` and the balance until it unlocks.
   - `blend_withdraw` fails right away unless Online, and with `NotFound` without a
     declaration in the ledger. A withdrawal landing in epoch E drops the node from
-    the core set at E+2 and unlocks the stake note at E+3.
+    the core set at E+2 and pays the stake to the SDP funding key at E+3.
   - `blend_rewards` fails right away unless Online.
   - `blend_status` fails right away unless Online.
 
@@ -116,8 +112,9 @@ Environment variables, read when the node starts:
 - Forks and reorgs: every block is canonical.
 - The genesis block's contents: it has no transactions.
 - Other providers' declarations beyond the deployment's genesis ones.
-- Exact tx hashes, note ids and fees: they have the right shapes and magnitudes,
+- Exact tx hashes, commitments, nullifiers, proofs and fees: they have the right shapes and magnitudes,
   not the real hash functions.
-- Withdrawing a declaration: the C API has no call for it.
+- Submitted transactions that spend notes this node does not hold. The mock can't
+  link their nullifiers to notes, so the ledger drops them.
 - Stream lag: the new-blocks and LIB streams never end because the consumer is
   slow.

@@ -90,7 +90,6 @@ struct Params {
 struct NodeConfig {
     std::vector<Bytes32> knownKeys;
     Bytes32 leaderFundingPk{};
-    uint64_t leaderMaxTxFee = UINT64_MAX;
     Bytes32 sdpFundingPk{};
     uint64_t sdpMaxTxFee = UINT64_MAX;
     std::optional<Bytes32> sdpDeclarationId;
@@ -115,19 +114,13 @@ struct NodeConfig {
 };
 
 struct Note {
-    Bytes32 id{};
+    Bytes32 id{}; // its commitment
     uint64_t value = 0;
     Bytes32 pk{};
     uint64_t createdSlot = 0;
-    bool service = false; // locked as SDP collateral
+    bool service = false; // staked in an SDP declaration
     bool channel = false; // deposited into a channel
-};
-
-struct Voucher {
-    Bytes32 commitment{};
-    Bytes32 nullifier{};
-    uint32_t epoch = 0;
-    bool claimed = false;
+    Bytes32 nonce{};
 };
 
 struct Ticket {
@@ -148,6 +141,7 @@ struct Declaration {
     uint64_t nonce = 0;
     bool withdrawalPosted = false;
     std::optional<uint32_t> withdrawAt; // set once the withdrawal lands
+    std::optional<Note> withdrawOutput; // the stake, until it is released
 };
 
 struct PendingTx {
@@ -164,10 +158,9 @@ struct WalletNotesView {
     std::vector<Note> notes;
 };
 
-struct VouchersView {
-    Bytes32 tip{};
-    std::vector<Voucher> vouchers;
-    uint64_t rewardAmount = 0;
+struct TransferView {
+    Bytes32 hash{};
+    Bytes32 recipientNoteNonce{};
 };
 
 struct PowStatusView {
@@ -197,7 +190,7 @@ struct BlendWithdrawalView {
 };
 
 struct BlendRewardsView {
-    Bytes32 zkId{};
+    Bytes32 notePk{};
     struct Estimate {
         uint32_t activityEpoch = 0;
         uint64_t pool = 0;
@@ -304,19 +297,14 @@ public:
     std::optional<uint64_t> balance(const Bytes32& pk, const Bytes32* tip, Error& err);
     std::optional<WalletNotesView> walletNotes(const Bytes32& pk, const Bytes32* tip, Error& err);
     WalletNotesView agedNotes(const Bytes32* tip, Error& err);
-    VouchersView claimableVouchers();
 
-    Bytes32 transfer(const std::vector<Bytes32>& funding, const Bytes32& change, const Bytes32& recipient,
-                     uint64_t amount, const Bytes32* tip, Error& err);
-    Bytes32 channelDeposit(const Bytes32& channel, const Bytes32& fundingPk, uint64_t amount,
+    TransferView transfer(const std::vector<Bytes32>& funding, const Bytes32& change, const Bytes32& recipient,
+                          uint64_t amount, const Bytes32* tip, Error& err);
+    Bytes32 channelDeposit(const Bytes32& channel, const Bytes32& fundingPk, const Bytes32& holderPk, uint64_t amount,
                            const std::vector<uint8_t>& metadata, Error& err);
-    Bytes32 channelDepositWithNotes(const Bytes32& channel, const std::vector<Bytes32>& noteIds,
-                                    const std::vector<uint8_t>& metadata, const Bytes32& change,
-                                    const std::vector<Bytes32>& funding, uint64_t maxFee, Error& err);
     std::string fundTx(const std::string& request, Error& err);
     Bytes32 submitSigned(const std::string& signedTx, Error& err);
-    Bytes32 leaderClaim(Error& err);
-    Bytes32 blendJoin(const std::string& locator, std::optional<Bytes32> requestedNoteId, Error& err);
+    Bytes32 blendJoin(const std::string& locator, uint64_t amount, Error& err);
     BlendWithdrawalView blendWithdraw(Error& err);
     BlendRewardsView blendRewards(Error& err);
     BlendStatusView blendStatus(Error& err);
@@ -331,7 +319,6 @@ public:
     Bytes32 powClaim(const Bytes32* address, Error& err);
 
 private:
-    bool selectServiceNote(Bytes32& out, Error& err);
     Node() = default;
 
     // ---- chain ----
@@ -352,6 +339,7 @@ private:
     json blockCore(size_t index, bool withTxId) const;
     json blockProcessed(size_t index) const;
     uint64_t blockFees(uint64_t slot) const;
+    uint64_t leaderReward(uint64_t slot) const;
     uint64_t epochBlendIncome(uint32_t epoch) const;
 
     void run();
@@ -372,6 +360,11 @@ private:
                        const std::set<Bytes32>& exclude = {}, size_t transferOutputs = 1) const;
     Bytes32 txHash(const json& ops);
     Bytes32 enqueue(json ops, json proofs, std::set<Bytes32> reserves, bool viaBlend = false);
+    json txJson(const json& ops, const json& proofs) const;
+    std::string commitmentRoot() const;
+    Note newNote(uint64_t value, const Bytes32& pk);
+    json spend(const std::vector<Note>& inputs, const std::vector<std::pair<uint64_t, Bytes32>>& outputs);
+    json noteSetUpdates(uint64_t slot, const json& events) const;
     bool applyTx(const PendingTx& tx, uint64_t slot, json& events, std::string& why);
     bool applyTxUnchecked(const PendingTx& tx, uint64_t slot, json& events, std::string& why);
     bool memberOf(uint32_t epoch) const;
@@ -417,13 +410,13 @@ private:
 
     // ledger (only this node's notes are tracked)
     std::map<Bytes32, Note> m_notes;
+    std::map<Bytes32, Note> m_openings;     // commitments this node made that are not on-chain yet
     std::map<Bytes32, uint64_t> m_reserved; // note -> release at height (0 = while in flight)
     std::vector<PendingTx> m_mempool;
     std::map<uint64_t, json> m_includedTxs; // slot -> [ {hash, ops, proofs} ]
     std::map<uint64_t, json> m_events;      // slot -> events array
     std::map<std::string, std::pair<std::string, int64_t>> m_txIndex; // hash -> (json, removedAtMs or 0)
     std::map<std::string, json> m_channels;
-    std::vector<Voucher> m_vouchers;
     std::optional<Declaration> m_declaration;
     std::set<uint32_t> m_activityAccepted;
     std::set<uint32_t> m_onlineEpochs;

@@ -397,7 +397,7 @@ FfiBlendRewardsResult blend_rewards(const LogosBlockchainNode* node) {
         r.error = status(err);
         return r;
     }
-    std::memcpy(r.value.zk_id, v.zkId.data(), 32);
+    std::memcpy(r.value.note_pk, v.notePk.data(), 32);
     if (v.estimate) {
         r.value.estimate.is_some = true;
         r.value.estimate.value.activity_epoch = v.estimate->activityEpoch;
@@ -429,12 +429,15 @@ FfiBlendStatusResult blend_status(const LogosBlockchainNode* node) {
         sdp.declaration.is_some = true;
         std::memcpy(d.id._0, v.declaration->id.data(), 32);
         std::memcpy(d.declaration.provider_id, v.declaration->providerId.data(), 32);
-        std::memcpy(d.declaration.locked_note_id, v.declaration->noteId.data(), 32);
+        std::memcpy(d.declaration.service_note, v.declaration->noteId.data(), 32);
         if (!v.declaration->locator.empty()) {
             d.declaration.locators.locators = new char*[1]{strdup(v.declaration->locator.c_str())};
             d.declaration.locators.len = 1;
         }
         std::memcpy(d.declaration.zk_id, v.declaration->zkId.data(), 32);
+        // The mock keeps the stake and the rewards under the zk id.
+        std::memcpy(d.declaration.note_pk, v.declaration->zkId.data(), 32);
+        std::memcpy(d.declaration.note_stake_pk, v.declaration->zkId.data(), 32);
         d.declaration.created_epoch = v.declaration->created;
         if (v.declaration->withdrawAt)
             d.declaration.withdraw_at = {true, *v.declaration->withdrawAt};
@@ -467,7 +470,7 @@ OperationStatus free_blend_status(BlendStatus s) {
 }
 
 FfiStatusResult_DeclarationId blend_join_as_core_node(const LogosBlockchainNode* node, const char* locator,
-                                                       const uint8_t* service_note_id) {
+                                                       uint64_t amount) {
     NODE_OR_RETURN(FfiStatusResult_DeclarationId)
     FfiStatusResult_DeclarationId r{};
     if (!locator) {
@@ -475,8 +478,7 @@ FfiStatusResult_DeclarationId blend_join_as_core_node(const LogosBlockchainNode*
         return r;
     }
     Error err;
-    const Bytes32 id = n->blendJoin(
-        locator, service_note_id ? std::optional(lbmock::fromPtr(service_note_id)) : std::nullopt, err);
+    const Bytes32 id = n->blendJoin(locator, amount, err);
     if (err)
         r.error = status(err);
     else {
@@ -548,7 +550,7 @@ FfiWalletNotesResult get_wallet_notes(const LogosBlockchainNode* node, const uin
     r.value.notes = new WalletNote[v->notes.size() + 1];
     r.value.len = v->notes.size();
     for (size_t i = 0; i < v->notes.size(); ++i) {
-        std::memcpy(r.value.notes[i].id, v->notes[i].id.data(), 32);
+        std::memcpy(r.value.notes[i].commitment, v->notes[i].id.data(), 32);
         r.value.notes[i].value = v->notes[i].value;
     }
     r.error = ok();
@@ -577,7 +579,8 @@ FfiLeaderAgedNotesResult get_leader_aged_notes(const LogosBlockchainNode* node, 
     r.value.len = v.notes.size();
     uint64_t total = 0;
     for (size_t i = 0; i < v.notes.size(); ++i) {
-        std::memcpy(r.value.notes[i].id, v.notes[i].id.data(), 32);
+        std::memcpy(r.value.notes[i].commitment, v.notes[i].id.data(), 32);
+        r.value.notes[i].note_set = {v.notes[i].service ? Sdp : Ledger, {}};
         r.value.notes[i].value = v.notes[i].value;
         std::memcpy(r.value.notes[i].public_key, v.notes[i].pk.data(), 32);
         total = total + v.notes[i].value < total ? UINT64_MAX : total + v.notes[i].value;
@@ -592,83 +595,54 @@ OperationStatus free_leader_aged_notes(LeaderAgedNotes notes) {
     return ok();
 }
 
-FfiClaimableVouchersResult get_claimable_vouchers(const LogosBlockchainNode* node, const HeaderId* optional_tip) {
-    NODE_OR_RETURN(FfiClaimableVouchersResult)
-    (void)optional_tip;
-    const lbmock::VouchersView v = n->claimableVouchers();
-    FfiClaimableVouchersResult r{};
-    std::memcpy(r.value.tip, v.tip.data(), 32);
-    r.value.vouchers = new ClaimableVoucher[v.vouchers.size() + 1];
-    r.value.len = v.vouchers.size();
-    for (size_t i = 0; i < v.vouchers.size(); ++i) {
-        std::memcpy(r.value.vouchers[i].commitment, v.vouchers[i].commitment.data(), 32);
-        std::memcpy(r.value.vouchers[i].nullifier, v.vouchers[i].nullifier.data(), 32);
-    }
-    r.value.reward_amount = v.vouchers.empty() ? 0 : v.rewardAmount;
-    r.value.total_claimable = r.value.reward_amount * v.vouchers.size();
-    r.error = ok();
-    return r;
-}
-
-OperationStatus free_claimable_vouchers(ClaimableVouchers vouchers) {
-    if (!vouchers.vouchers)
-        return status(NullPointer, "Received a null pointer.");
-    delete[] vouchers.vouchers;
-    return ok();
-}
-
 FfiTransferFundsResult transfer_funds(const LogosBlockchainNode* node, const TransferFundsArguments* arguments) {
     NODE_OR_RETURN(FfiTransferFundsResult)
+    const auto fail = [](const char* message) {
+        FfiTransferFundsResult r{};
+        r.error = status(NullPointer, message);
+        return r;
+    };
     if (!arguments)
-        return hashResult<FfiTransferFundsResult>({}, {lbmock::kNullPointer, "Received a null `arguments` pointer."});
+        return fail("Received a null `arguments` pointer.");
     if (!arguments->change_public_key)
-        return hashResult<FfiTransferFundsResult>({}, {lbmock::kNullPointer, "Received a null `change_public_key` pointer."});
+        return fail("Received a null `change_public_key` pointer.");
     if (!arguments->funding_public_keys)
-        return hashResult<FfiTransferFundsResult>({}, {lbmock::kNullPointer, "Received a null `funding_public_keys` pointer."});
+        return fail("Received a null `funding_public_keys` pointer.");
     for (size_t i = 0; i < arguments->funding_public_keys_len; ++i)
         if (!arguments->funding_public_keys[i])
-            return hashResult<FfiTransferFundsResult>(
-                {}, {lbmock::kNullPointer, "Received a null pointer in `funding_public_keys`."});
+            return fail("Received a null pointer in `funding_public_keys`.");
     if (!arguments->recipient_public_key)
-        return hashResult<FfiTransferFundsResult>({}, {lbmock::kNullPointer, "Received a null `recipient_public_key` pointer."});
+        return fail("Received a null `recipient_public_key` pointer.");
     Error err;
     Bytes32 tip{};
     if (arguments->optional_tip)
         tip = lbmock::fromPtr(*arguments->optional_tip);
-    const Bytes32 h = n->transfer(keyList(arguments->funding_public_keys, arguments->funding_public_keys_len),
-                                  lbmock::fromPtr(arguments->change_public_key),
-                                  lbmock::fromPtr(arguments->recipient_public_key), arguments->amount,
-                                  arguments->optional_tip ? &tip : nullptr, err);
-    return hashResult<FfiTransferFundsResult>(h, err);
+    const lbmock::TransferView v = n->transfer(
+        keyList(arguments->funding_public_keys, arguments->funding_public_keys_len),
+        lbmock::fromPtr(arguments->change_public_key), lbmock::fromPtr(arguments->recipient_public_key),
+        arguments->amount, arguments->optional_tip ? &tip : nullptr, err);
+    FfiTransferFundsResult r{};
+    if (err) {
+        r.error = status(err);
+        return r;
+    }
+    std::memcpy(r.value.hash, v.hash.data(), 32);
+    std::memcpy(r.value.recipient_note_nonce, v.recipientNoteNonce.data(), 32);
+    r.error = ok();
+    return r;
 }
 
 FfiChannelDepositResult channel_deposit(const LogosBlockchainNode* node, const ChannelDepositArguments* arguments) {
     NODE_OR_RETURN(FfiChannelDepositResult)
     if (!arguments || !arguments->channel_id || !arguments->funding_public_key ||
-        (!arguments->metadata && arguments->metadata_len))
+        !arguments->holder_public_key || (!arguments->metadata && arguments->metadata_len))
         return hashResult<FfiChannelDepositResult>({}, {lbmock::kNullPointer, "Received a null pointer."});
     Error err;
     std::vector<uint8_t> metadata(arguments->metadata, arguments->metadata + arguments->metadata_len);
     const Bytes32 h = n->channelDeposit(lbmock::fromPtr(arguments->channel_id),
-                                        lbmock::fromPtr(arguments->funding_public_key), arguments->amount, metadata,
+                                        lbmock::fromPtr(arguments->funding_public_key),
+                                        lbmock::fromPtr(arguments->holder_public_key), arguments->amount, metadata,
                                         err);
-    return hashResult<FfiChannelDepositResult>(h, err);
-}
-
-FfiChannelDepositResult channel_deposit_with_notes(const LogosBlockchainNode* node,
-                                                   const ChannelDepositWithNotesArguments* arguments) {
-    NODE_OR_RETURN(FfiChannelDepositResult)
-    if (!arguments || !arguments->channel_id || !arguments->change_public_key || !arguments->funding_public_keys ||
-        (!arguments->input_note_ids && arguments->input_note_ids_len) || (!arguments->metadata && arguments->metadata_len))
-        return hashResult<FfiChannelDepositResult>({}, {lbmock::kNullPointer, "Received a null pointer."});
-    std::vector<Bytes32> notes;
-    for (size_t i = 0; i < arguments->input_note_ids_len; ++i)
-        notes.push_back(lbmock::fromPtr(arguments->input_note_ids[i]));
-    std::vector<uint8_t> metadata(arguments->metadata, arguments->metadata + arguments->metadata_len);
-    Error err;
-    const Bytes32 h = n->channelDepositWithNotes(
-        lbmock::fromPtr(arguments->channel_id), notes, metadata, lbmock::fromPtr(arguments->change_public_key),
-        keyList(arguments->funding_public_keys, arguments->funding_public_keys_len), arguments->max_tx_fee, err);
     return hashResult<FfiChannelDepositResult>(h, err);
 }
 
@@ -690,13 +664,6 @@ FfiSubmitTransactionResult submit_signed_transaction(const LogosBlockchainNode* 
     Error err;
     const Bytes32 h = n->submitSigned(signed_tx_json, err);
     return hashResult<FfiSubmitTransactionResult>(h, err);
-}
-
-FfiLeaderClaimResult leader_claim(const LogosBlockchainNode* node) {
-    NODE_OR_RETURN(FfiLeaderClaimResult)
-    Error err;
-    const Bytes32 h = n->leaderClaim(err);
-    return hashResult<FfiLeaderClaimResult>(h, err);
 }
 
 // ---- PoW ------------------------------------------------------------------------
