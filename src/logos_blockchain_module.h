@@ -353,8 +353,11 @@ private:
     std::atomic<bool> is_processed_blocks_subscribed{false};
     std::atomic<bool> is_lib_blocks_subscribed{false};
 
-    // Static instance for C callback (C API doesn't support user data)
-    static LogosBlockchainModule* s_instance;
+    // Static instance for C callback (C API doesn't support user data). The node calls the callbacks from its own
+    // threads, so it's atomic, and each callback loads it once.
+    static std::atomic<LogosBlockchainModule*> s_instance;
+    // Clears s_instance if it's this instance, so no callback reaches it once the node stops.
+    void release_instance();
 
     // C-compatible callback functions. The stream callbacks receive NULL
     // exactly once when their stream ends; that is forwarded as the JSON
