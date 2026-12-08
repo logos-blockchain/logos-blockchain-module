@@ -70,6 +70,26 @@ LOGOS_TEST(generate_user_config_returns_0_on_success) {
     LOGOS_ASSERT(t.cFunctionCalled("generate_user_config"));
 }
 
+// Set by tests: what the mock generate_user_config writes to the output path (mock_logos_blockchain.cpp).
+extern std::string g_generatedConfigText;
+
+// The config holds the node's network key, so the module leaves it readable only by its owner.
+LOGOS_TEST(generate_user_config_leaves_the_config_readable_only_by_its_owner) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    LOGOS_ASSERT_TRUE(tmpDir.isValid());
+    LogosBlockchainModule module;
+    const std::string output = tmpDir.filePath("user_config.yaml");
+
+    t.mockCFunction("generate_user_config").returns(0);
+    g_generatedConfigText = "network: {}\n";
+    const StdLogosResult result = module.generate_user_config(nlohmann::json{{"output", output}}.dump());
+    g_generatedConfigText.clear();
+
+    LOGOS_ASSERT_TRUE(result.success);
+    LOGOS_ASSERT_TRUE(fs::status(output).permissions() == (fs::perms::owner_read | fs::perms::owner_write));
+}
+
 LOGOS_TEST(generate_user_config_returns_1_on_failure) {
     auto t = LogosTestContext("blockchain_module");
     LogosBlockchainModule module;
@@ -3266,6 +3286,40 @@ LOGOS_TEST(pow_configure_fails_on_a_missing_config) {
         LogosBlockchainModule::pow_configure(tmpDir.filePath("absent.yaml"), R"({"max_threads": 1})");
     LOGOS_ASSERT_FALSE(result.success);
     LOGOS_ASSERT_TRUE(contains(result.error, "Failed to open"));
+}
+
+// The config holds the node's network key, so the rewritten file is readable only by its owner.
+LOGOS_TEST(pow_configure_leaves_the_config_readable_only_by_its_owner) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    LOGOS_ASSERT_TRUE(tmpDir.isValid());
+    const std::string config = writeGeneratedConfig(tmpDir);
+    fs::permissions(
+        config, fs::perms::owner_read | fs::perms::owner_write | fs::perms::group_read | fs::perms::others_read
+    );
+
+    StdLogosResult result = LogosBlockchainModule::pow_configure(config, R"({"max_tickets_per_block": 2})");
+    LOGOS_ASSERT_TRUE(result.success);
+    LOGOS_ASSERT_TRUE(fs::status(config).permissions() == (fs::perms::owner_read | fs::perms::owner_write));
+    LOGOS_ASSERT_EQ(readPow(config)["max_tickets_per_block"], nlohmann::json("2"));
+}
+
+// What an interrupted write left at the temporary path, a link included, is replaced rather than written through.
+LOGOS_TEST(pow_configure_does_not_write_through_a_link_at_its_temporary_path) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    LOGOS_ASSERT_TRUE(tmpDir.isValid());
+    const std::string config = writeGeneratedConfig(tmpDir);
+    const std::string target = tmpDir.filePath("target");
+    std::ofstream(target) << "untouched";
+    fs::create_symlink(target, config + ".tmp");
+
+    StdLogosResult result = LogosBlockchainModule::pow_configure(config, R"({"max_tickets_per_block": 2})");
+    LOGOS_ASSERT_TRUE(result.success);
+    LOGOS_ASSERT_EQ(readFileText(target), std::string("untouched"));
+    LOGOS_ASSERT_TRUE(fs::is_regular_file(fs::symlink_status(config)));
+    LOGOS_ASSERT_FALSE(fs::exists(fs::symlink_status(config + ".tmp")));
+    LOGOS_ASSERT_EQ(readPow(config)["max_tickets_per_block"], nlohmann::json("2"));
 }
 
 LOGOS_TEST(pow_configure_caps_the_search_pool) {

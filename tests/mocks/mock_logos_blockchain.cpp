@@ -6,6 +6,8 @@
 #include <logos_blockchain.h>
 #include <cstring>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 // Captures the paths passed to the most recent generate_user_config call so tests
@@ -16,6 +18,8 @@ std::string g_lastGeneratedStatePath;
 std::string g_lastGeneratedStoragePath;
 std::string g_lastParticipateExternalPort;
 std::string g_lastGeneratedLogsPath;
+// When a test sets it, generate_user_config writes it to the output path, readable by every user as the node writes it.
+std::string g_generatedConfigText;
 
 // Captures the raw claim address passed to the most recent pow_claim call so
 // tests can assert the module forwards it. A null pointer is recorded as the
@@ -66,6 +70,13 @@ OperationStatus generate_user_config(GenerateConfigArgs args) {
     g_lastGeneratedStatePath = args.state_path ? args.state_path : "<null>";
     g_lastGeneratedStoragePath = args.storage_path ? args.storage_path : "<null>";
     g_lastGeneratedLogsPath = args.logs_path ? args.logs_path : "<null>";
+    if (!g_generatedConfigText.empty() && args.output) {
+        namespace fs = std::filesystem;
+        std::ofstream(args.output) << g_generatedConfigText;
+        fs::permissions(
+            args.output, fs::perms::owner_read | fs::perms::owner_write | fs::perms::group_read | fs::perms::others_read
+        );
+    }
     return make_status(LOGOS_CMOCK_RETURN(int, "generate_user_config"));
 }
 

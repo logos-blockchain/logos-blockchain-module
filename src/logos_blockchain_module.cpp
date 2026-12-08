@@ -6,18 +6,22 @@
 #include <boost/algorithm/hex.hpp>
 #include <boost/algorithm/string/trim.hpp>
 #include <cctype>
+#include <cerrno>
 #include <charconv>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
+#include <fcntl.h>
 #include <filesystem>
-#include <fstream>
 #include <libfyaml.h>
 #include <map>
 #include <functional>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -499,9 +503,35 @@ namespace {
         return yaml;
     }
 
+    // Writes `text` to a new file at `path` that only its owner can read and write: the config holds the node's
+    // network key. Fails if anything, a link included, is already at `path`.
+    bool write_owner_only_file(const fs::path& path, const char* text) {
+        const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, S_IRUSR | S_IWUSR);
+        if (fd < 0) {
+            return false;
+        }
+        bool written = true;
+        for (size_t left = std::strlen(text); left > 0;) {
+            const ssize_t count = ::write(fd, text, left);
+            if (count < 0 && errno == EINTR) {
+                continue;
+            }
+            if (count <= 0) {
+                written = false;
+                break;
+            }
+            text += count;
+            left -= static_cast<size_t>(count);
+        }
+        // Flushed before it's renamed over the config, so a crash can't leave a truncated config behind.
+        written = written && ::fsync(fd) == 0;
+        return ::close(fd) == 0 && written;
+    }
+
     // Applies a YAML fragment onto the config file, rewriting it in place. The
     // whole document is re-emitted, with the original block style and tags kept,
     // and swapped in with a rename so a failed write leaves the file as it was.
+    // The new file is only readable by its owner.
     bool merge_fragment_into_file(const fs::path& config, const std::string& fragment, std::string& error) {
         fy_document* doc = fy_document_build_from_file(nullptr, config.string().c_str());
         if (!doc) {
@@ -527,14 +557,11 @@ namespace {
         }
 
         const fs::path tmp = config.string() + ".tmp";
-        bool written = false;
-        {
-            std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-            out << text;
-            written = static_cast<bool>(out);
-        }
-        free(text);
+        // Clears what an interrupted write may have left, so that the file written is a new one.
         std::error_code ec;
+        fs::remove(tmp, ec);
+        const bool written = write_owner_only_file(tmp, text);
+        free(text);
         if (written)
             fs::rename(tmp, config, ec);
         if (!written || ec) {
@@ -827,6 +854,20 @@ StdLogosResult LogosBlockchainModule::generate_user_config(const std::string& js
     OperationStatus status = ::generate_user_config(owned_args.ffi_args);
     if (!is_ok(&status)) {
         return result::err(operation_status::take_message(status));
+    }
+
+    // The node writes the config readable by every user, but it holds the node's network key.
+    if (!resolved_output.empty()) {
+        std::error_code ec;
+        fs::permissions(resolved_output, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::replace, ec);
+        if (ec) {
+            fprintf(
+                stderr,
+                "generate_user_config: could not make %s readable only by its owner: %s\n",
+                resolved_output.c_str(),
+                ec.message().c_str()
+            );
+        }
     }
 
     return result::ok(resolved_output);
