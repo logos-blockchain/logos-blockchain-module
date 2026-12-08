@@ -2875,6 +2875,22 @@ LOGOS_TEST(stream_events_not_delivered_after_stop) {
     delete module;
 }
 
+// The node's callbacks go to the module that started last: destroying another one doesn't cut it off.
+LOGOS_TEST(stream_events_still_delivered_after_another_module_is_destroyed) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* first = createStartedModule(t, tmpDir);
+    auto* second = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(first != nullptr);
+    LOGOS_ASSERT_TRUE(second != nullptr);
+    delete first;
+
+    g_lastProcessedBlockEventJson.clear();
+    g_lastProcessedBlockCallback(R"({"header_id":"abc"})");
+    LOGOS_ASSERT_EQ(g_lastProcessedBlockEventJson, std::string(R"({"header_id":"abc"})"));
+    delete second;
+}
+
 // ============================================================================
 // Config management (operate on file paths, no running node required)
 // ============================================================================

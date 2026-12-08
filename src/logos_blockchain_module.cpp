@@ -28,7 +28,7 @@ namespace fs = std::filesystem;
 using json = nlohmann::json;
 
 // Define static member
-LogosBlockchainModule* LogosBlockchainModule::s_instance = nullptr;
+std::atomic<LogosBlockchainModule*> LogosBlockchainModule::s_instance{nullptr};
 
 namespace operation_status {
     // Takes the Rust-allocated message out of an OperationStatus and frees it.
@@ -714,19 +714,21 @@ namespace {
 } // namespace
 
 void LogosBlockchainModule::on_new_block_callback(const char* block) {
-    if (!s_instance) {
+    // Loaded once: stop() and the destructor clear it from another thread.
+    LogosBlockchainModule* const instance = s_instance.load();
+    if (!instance) {
         return;
     }
     if (!block) {
         fprintf(stderr, "New block stream ended.\n");
-        s_instance->is_new_blocks_subscribed = false;
-        s_instance->newBlock("null");
+        instance->is_new_blocks_subscribed = false;
+        instance->newBlock("null");
         return;
     }
     fprintf(stderr, "Received new block: %s\n", block);
     json j;
     j["block"] = std::string(block);
-    s_instance->newBlock(j.dump());
+    instance->newBlock(j.dump());
     // SAFETY:
     // We are getting an owned pointer here which is freed after this callback is called, so there is no need to
     // free the resource here as we are copying the data!
@@ -738,29 +740,33 @@ void LogosBlockchainModule::on_new_block_callback(const char* block) {
 // termination stays in-band on the same event.
 
 void LogosBlockchainModule::on_processed_block_callback(const char* event) {
-    if (!s_instance) {
+    // Loaded once: stop() and the destructor clear it from another thread.
+    LogosBlockchainModule* const instance = s_instance.load();
+    if (!instance) {
         return;
     }
     if (!event) {
         fprintf(stderr, "Processed block stream ended.\n");
-        s_instance->is_processed_blocks_subscribed = false;
-        s_instance->processedBlock("null");
+        instance->is_processed_blocks_subscribed = false;
+        instance->processedBlock("null");
         return;
     }
-    s_instance->processedBlock(std::string(event));
+    instance->processedBlock(std::string(event));
 }
 
 void LogosBlockchainModule::on_lib_block_callback(const char* event) {
-    if (!s_instance) {
+    // Loaded once: stop() and the destructor clear it from another thread.
+    LogosBlockchainModule* const instance = s_instance.load();
+    if (!instance) {
         return;
     }
     if (!event) {
         fprintf(stderr, "LIB block stream ended.\n");
-        s_instance->is_lib_blocks_subscribed = false;
-        s_instance->libBlock("null");
+        instance->is_lib_blocks_subscribed = false;
+        instance->libBlock("null");
         return;
     }
-    s_instance->libBlock(std::string(event));
+    instance->libBlock(std::string(event));
 }
 
 LogosBlockchainModule::LogosBlockchainModule() {
@@ -768,10 +774,15 @@ LogosBlockchainModule::LogosBlockchainModule() {
 }
 
 LogosBlockchainModule::~LogosBlockchainModule() {
-    s_instance = nullptr;
+    release_instance();
     if (node) {
         (void)stop();
     }
+}
+
+void LogosBlockchainModule::release_instance() {
+    LogosBlockchainModule* expected = this;
+    s_instance.compare_exchange_strong(expected, nullptr);
 }
 
 // ---- Node ----
@@ -956,7 +967,7 @@ StdLogosResult LogosBlockchainModule::stop() {
         return result::err("The node is not running.");
     }
 
-    s_instance = nullptr;
+    release_instance();
 
     OperationStatus status = shutdown_node(node);
     if (!is_ok(&status)) {
