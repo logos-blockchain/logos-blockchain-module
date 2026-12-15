@@ -834,8 +834,13 @@ StdLogosResult LogosBlockchainModule::generate_user_config(const std::string& js
 
 StdLogosResult LogosBlockchainModule::start(const std::string& config_path, const std::string& deployment) {
     if (node) {
-        fprintf(stderr, "Could not execute the operation: The node is already running.\n");
-        return result::err("The node is already running.");
+        if (!node_stopped_by_itself()) {
+            fprintf(stderr, "Could not execute the operation: The node is already running.\n");
+            return result::err("The node is already running.");
+        }
+        const std::string reason = release_node();
+        fprintf(stderr, "The node had stopped by itself; released it before starting again%s%s\n",
+                reason.empty() ? "." : ": ", reason.c_str());
     }
 
     std::string effective_config_path = config_path;
@@ -915,19 +920,41 @@ StdLogosResult LogosBlockchainModule::stop() {
         return result::err("The node is not running.");
     }
 
+    const std::string failure = release_node();
+    if (!failure.empty()) {
+        fprintf(stderr, "Could not stop the node: %s\n", failure.c_str());
+    }
+    return result::ok();
+}
+
+bool LogosBlockchainModule::node_stopped_by_itself() const {
+    // The time service answers at once; the chain service can be busy replaying blocks.
+    auto [value, error] = ::get_time_info(node);
+    if (is_ok(&error)) {
+        OperationStatus free_status = free_time_info(value);
+        if (!is_ok(&free_status)) {
+            operation_status::take_message(free_status);
+        }
+        return false;
+    }
+    // Any other failure may come from a node that still runs: never released here.
+    const bool stopped = error.code == NodeStopped;
+    operation_status::take_message(error);
+    return stopped;
+}
+
+std::string LogosBlockchainModule::release_node() {
     s_instance = nullptr;
 
     OperationStatus status = shutdown_node(node);
-    if (!is_ok(&status)) {
-        fprintf(stderr, "Could not stop the node: %s\n", operation_status::take_message(status).c_str());
-    }
+    const std::string failure = is_ok(&status) ? std::string() : operation_status::take_message(status);
 
     node = nullptr;
     node_config_path.clear();
     is_new_blocks_subscribed = false;
     is_processed_blocks_subscribed = false;
     is_lib_blocks_subscribed = false;
-    return result::ok();
+    return failure;
 }
 
 // State management

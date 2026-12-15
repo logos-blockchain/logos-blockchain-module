@@ -57,7 +57,7 @@ static void record_optional_tip(const HeaderId* tip) {
 extern "C" {
 
 bool is_ok(const OperationStatus* status) {
-    return status && status->code == OperationStatusCode_Ok;
+    return status && status->code == Ok;
 }
 
 OperationStatus generate_user_config(GenerateConfigArgs args) {

@@ -732,6 +732,56 @@ LOGOS_TEST(start_returns_1_when_already_running) {
     delete module;
 }
 
+// #111: a node that stopped by itself stayed held, so start refused and its
+// ports stayed bound until stop.
+LOGOS_TEST(start_releases_a_node_that_stopped_by_itself_and_starts_again) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    t.mockCFunction("get_time_info_error").returns(static_cast<int>(NodeStopped));
+    StdLogosResult rc = module->start(tmpDir.filePath("config.json"), "");
+    LOGOS_ASSERT_TRUE(rc.success);
+    LOGOS_ASSERT_EQ(t.cFunctionCallCount("shutdown_node"), 1);
+    LOGOS_ASSERT_EQ(t.cFunctionCallCount("start_lb_node"), 2);
+    // A node is held again: stop shuts it down.
+    LOGOS_ASSERT_TRUE(module->stop().success);
+    LOGOS_ASSERT_EQ(t.cFunctionCallCount("shutdown_node"), 2);
+    delete module;
+}
+
+// A service panicked: shutdown_node reports it, and the node is released all the same.
+LOGOS_TEST(start_releases_a_node_whose_service_panicked_and_starts_again) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    t.mockCFunction("get_time_info_error").returns(static_cast<int>(NodeStopped));
+    t.mockCFunction("shutdown_node").returns(static_cast<int>(NodeStopped));
+    LOGOS_ASSERT_TRUE(module->start(tmpDir.filePath("config.json"), "").success);
+    LOGOS_ASSERT_EQ(t.cFunctionCallCount("shutdown_node"), 1);
+    LOGOS_ASSERT_EQ(t.cFunctionCallCount("start_lb_node"), 2);
+    delete module;
+}
+
+LOGOS_TEST(start_never_releases_a_node_whose_check_fails_otherwise) {
+    auto t = LogosTestContext("blockchain_module");
+    TempDir tmpDir;
+    auto* module = createStartedModule(t, tmpDir);
+    LOGOS_ASSERT_TRUE(module != nullptr);
+
+    t.mockCFunction("get_time_info_error").returns(static_cast<int>(ServiceError));
+    StdLogosResult rc = module->start(tmpDir.filePath("config.json"), "");
+    LOGOS_ASSERT_TRUE(t.cFunctionCalled("get_time_info"));
+    LOGOS_ASSERT_FALSE(rc.success);
+    LOGOS_ASSERT_CONTAINS(rc.error, "already running");
+    LOGOS_ASSERT_FALSE(t.cFunctionCalled("shutdown_node"));
+    LOGOS_ASSERT_EQ(t.cFunctionCallCount("start_lb_node"), 1);
+    delete module;
+}
+
 LOGOS_TEST(stop_succeeds_with_running_node) {
     auto t = LogosTestContext("blockchain_module");
     TempDir tmpDir;

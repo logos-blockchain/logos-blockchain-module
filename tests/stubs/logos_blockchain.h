@@ -23,20 +23,20 @@ typedef struct LogosBlockchainNode LogosBlockchainNode;
 
 // Operation status code (0 = OK)
 typedef enum OperationStatusCode {
-    OperationStatusCode_Ok = 0,
-    OperationStatusCode_NotFound = 1,
-    OperationStatusCode_NullPointer = 2,
-    OperationStatusCode_RelayError = 3,
-    OperationStatusCode_ChannelSendError = 4,
-    OperationStatusCode_ChannelReceiveError = 5,
-    OperationStatusCode_ServiceError = 6,
-    OperationStatusCode_RuntimeError = 7,
-    OperationStatusCode_DynError = 8,
-    OperationStatusCode_InitializationError = 9,
-    OperationStatusCode_StopError = 10,
-    OperationStatusCode_ConfigurationError = 11,
-    OperationStatusCode_ValidationError = 12,
-    OperationStatusCode_NodeStopped = 13,
+    Ok = 0,
+    NotFound = 1,
+    NullPointer = 2,
+    RelayError = 3,
+    ChannelSendError = 4,
+    ChannelReceiveError = 5,
+    ServiceError = 6,
+    RuntimeError = 7,
+    DynError = 8,
+    InitializationError = 9,
+    ShutdownError = 10,
+    ConfigurationError = 11,
+    ValidationError = 12,
+    NodeStopped = 13,
 } OperationStatusCode;
 
 // Operation status: code + Rust-allocated error message (free with free_operation_status).

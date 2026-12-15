@@ -353,6 +353,13 @@ private:
     std::atomic<bool> is_processed_blocks_subscribed{false};
     std::atomic<bool> is_lib_blocks_subscribed{false};
 
+    // Whether the held node stopped by itself (a service panicked, or IBD
+    // failed): every call on it then fails with NodeStopped, and only
+    // shutdown_node frees it and its ports.
+    bool node_stopped_by_itself() const;
+    // Shuts the held node down and forgets it; returns why it failed, if it did.
+    std::string release_node();
+
     // Static instance for C callback (C API doesn't support user data)
     static LogosBlockchainModule* s_instance;
 
